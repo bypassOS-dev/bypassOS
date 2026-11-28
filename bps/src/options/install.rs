@@ -49,13 +49,15 @@ pub fn install_package(args: Vec<String>) {
             // If we found utility then "is_utility_downloaded" == true and number == the line on which the utility is located
             // If utility don't downloaded then "is_utility_downloaded" == false and number == amont of ALL LINES!
             println!("[INFO] Checking local database...");
-            let (is_utility_downloaded, number) = check_database(path, second_args, data_about_util); 
+            let (is_utility_downloaded, number) = check_database(path, &second_args, data_about_util); 
 
             // Just Check for prety output
             if !is_utility_downloaded {
                 println!("[INFO] Package not found. Downloading...");
             } else {
-                println!("[INFO] Package found, but new version is available. So update...");
+                println!("[INFO] Package found, but new version is available. So remove old version...");
+                crate::options::remove::remove(&args);
+                println!("[INFO] Downloading new version...")
             }
 
             if let Some(target_url) = data_about_util.get(1) {
@@ -75,6 +77,8 @@ pub fn install_package(args: Vec<String>) {
                             .args(["-xzf", &archive_path, "-C", "/"])
                             .status()
                             .expect("Extract Error");
+
+                        let _ = std::fs::remove_file(&archive_path);
 
                         if status.success() {
                             println!("[INFO] Update file '/var/lib/bps/name_utility_for_remove'...");
@@ -143,6 +147,7 @@ pub fn install_package(args: Vec<String>) {
                                 }
                             }
                         }
+
                     },
                     Err(_) => {
                         error_output("We were unable to download file.\nMaybe you don't have internet?");
@@ -150,6 +155,8 @@ pub fn install_package(args: Vec<String>) {
                 }
             }
         },
-        Err(_) => {}
+        Err(_) => {
+            error_output("We were unable to download file.\nMaybe you don't have internet?");
+        }
     }
 }

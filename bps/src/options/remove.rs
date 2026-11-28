@@ -2,7 +2,7 @@ use std::io::BufRead;
 
 use crate::usefull_fun::error_output::error_output;
 
-pub fn remove(args: Vec<String>) {
+pub fn remove(args: &Vec<String>) {
     let Some(second_args) = args.get(2) else {
         error_output("You don't enter utility name!");
     };
