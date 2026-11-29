@@ -6,6 +6,9 @@ pub fn is_utility_exist(line: String, utility: &String) -> Option<Vec<String>> {
 
     if let Some((num, line)) = line.split_once(".") {
         if let Some((name, version)) = line.split_once(" ---> ") {
+            let name = name.trim();
+            let version = version.trim();
+            
             if name == utility {
                 let mut info = Vec::new();
                 info.push(num.to_string());
