@@ -80,13 +80,16 @@ if lsblk -no TYPE "$TARGET_DISK" | grep -qE '^(lvm|crypt|raid|md)$'; then
 fi
 
 
+
+
 echo ""
 echo ""
 echo "Selected disk: $TARGET_DISK"
 read -r -p "Press Enter to start formatting and installing, or Ctrl+C to CANCEL..."
 
-clear
 
+
+clear
 echo ""
 echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
 echo "!!!                            FINAL WARNING                              !!!"
@@ -106,6 +109,11 @@ if [ "$CONFIRM" != "YES" ]; then
     exit 1
 fi
 
+
+
+
+
+
 print_banner
 echo "   * Create a new partition table in GPT format..."
 
@@ -113,6 +121,9 @@ parted -s "$TARGET_DISK" mklabel gpt || {
     echo "Error: Failed to create GPT partition table on $TARGET_DISK!"
     exit 1
 }
+
+
+
 
 
 print_banner
@@ -123,12 +134,18 @@ parted -s "$TARGET_DISK" mkpart ESP fat32 1MiB 513MiB || {
     exit 1
 }
 
+
+
+
 print_banner
 echo "   * Set ESP-flag..."
 parted -s "$TARGET_DISK" set 1 esp on || {
     echo "Error: Failed to set ESP flag on partition 1 of $TARGET_DISK!"
     exit 1
 }
+
+
+
 
 print_banner
 echo "   * Create second partition..."
@@ -139,37 +156,63 @@ parted -s "$TARGET_DISK" mkpart root ext4 513MiB 100% || {
 }
 
 
+
+
 print_banner
-echo "    * waiting for Linux to update the files..."
+echo "    * Waiting for Linux to update the files..."
 
 partprobe "$TARGET_DISK" || true
 udevadm settle
 
-if [[ "$TARGET_DISK" == *"nvme"* ]]; then
-    PART_EFI="${TARGET_DISK}p1"
-    PART_ROOT="${TARGET_DISK}p2"
-else
-    PART_EFI="${TARGET_DISK}1"
-    PART_ROOT="${TARGET_DISK}2"
+
+
+
+print_banner
+echo "   * Matching the created partitions..."
+mapfile -t PARTS < <(lsblk -lnpo NAME,TYPE "$TARGET_DISK" | awk '$2=="part" {print $1}')
+PART_EFI="${PARTS[0]:-}"
+PART_ROOT="${PARTS[1]:-}"
+
+if [ ! -b "$PART_EFI" ] || [ ! -b "$PART_ROOT" ]; then
+    echo "Error: Failed to detect created partitions on $TARGET_DISK!"
+    exit 1
 fi
 
 
-clear
-my_fun
-echo ""
-echo "* Formatting partitions..."
-
-mkfs.fat -F32 "$PART_EFI"
-
-mkfs.ext4 -F "$PART_ROOT"
 
 
-clear
-my_fun
-echo ""
-echo "* Mounting partitions..."
+print_banner
+echo "   * Formatting partitions..."
 
-mount "$PART_ROOT" /mnt
+mkfs.fat -F32 "$PART_EFI" || {
+    echo "Error: Failed to format EFI partition $PART_EFI!"
+    exit 1
+}
+
+mkfs.ext4 -F "$PART_ROOT" || {
+    echo "Error: Failed to format root partition $PART_ROOT!"
+    exit 1
+}
+
+
+print_banner
+echo "   * Mounting partitions..."
+
+TARGET=$(mktemp -d)   # Create disposable diredtory
+cleanup() {
+    local exit_code=$?
+
+    if mountpoint -q "$TARGET" 2>/dev/null; then
+        umount -R "$TARGET" 2>/dev/null || true
+    fi
+    rmdir "$TARGET" 2>/dev/null || true
+
+    if [ "$exit_code" -ne 0 ]; then
+        echo "Installation aborted (exit code: $exit_code)."
+    fi
+
+}
+
 
 mkdir -p /mnt/boot/efi
 mount "$PART_EFI" /mnt/boot/efi
