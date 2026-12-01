@@ -12,6 +12,17 @@ print_banner() {
     echo ""
 }
 
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Error: Please run this installer as root!"
+    exit 1
+fi
+
+if [ ! -d /sys/firmware/efi ]; then
+    echo "Error: System is not booted in UEFI mode!"
+    exit 1
+fi
+
+
 print_banner
 
 # First bug: We did't check all utility at once!
@@ -29,6 +40,7 @@ done
 if (( have_error ))  then
     exit 1
 fi
+
 
 # Second error: bad output
 # This way better:
@@ -64,6 +76,14 @@ if [ ! -b "$TARGET_DISK" ]; then
     exit 1
 fi
 
+DISK_TYPE=$(lsblk -dno TYPE "$TARGET_DISK" 2>/dev/null || true)
+if [ "$DISK_TYPE" != "disk" ]; then
+    echo "Error: '$TARGET_DISK' is type '$DISK_TYPE', not a whole disk!"
+    exit 1
+fi
+
+
+
 if lsblk -no MOUNTPOINT "$TARGET_DISK" | grep -qv '^$'; then
     echo ""
     echo ""
@@ -72,7 +92,12 @@ if lsblk -no MOUNTPOINT "$TARGET_DISK" | grep -qv '^$'; then
     exit 1
 fi
 
-if lsblk -no TYPE "$TARGET_DISK" | grep -qE '^(lvm|crypt|raid|md)$'; then
+if lsblk -no MOUNTPOINT "$TARGET_DISK" | grep -qv '^$'; then
+    echo "Error: Disk '$TARGET_DISK' or one of its partitions is currently mounted or used as swap!"
+    exit 1
+fi
+
+if lsblk -no TYPE "$TARGET_DISK" | grep -qE '^(lvm|crypt|raid[0-9]*|md|dm|mpath)$'; then
     echo ""
     echo ""
     echo ""
@@ -213,7 +238,10 @@ cleanup() {
     fi
 
 }
-trap cleanup EXIT INT TERM
+
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
 
 mount "$PART_ROOT" "$TARGET" || {
     echo "Error: Failed to mount root partition $PART_ROOT!"
@@ -254,6 +282,13 @@ tar --one-file-system -cf - \
 
 if [ ! -d "$TARGET/etc" ] || [ ! -d "$TARGET/usr" ]; then
     echo "Error: System copy is incomplete!"
+    exit 1
+fi
+
+if ! { compgen -G "$TARGET/boot/vmlinuz*" || \
+       compgen -G "$TARGET/boot/vmlinux*" || \
+       compgen -G "$TARGET/boot/bzImage*"; } >/dev/null; then
+    echo "Error: No kernel found in $TARGET/boot — copy failed!"
     exit 1
 fi
 
@@ -317,15 +352,19 @@ chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" /bin/bash -c \
 }
 
 mkdir -p "$TARGET/etc/skel"
-cp -a /home/bypassos/.config /home/bypassos/.bashrc /home/bypassos/.bash_profile "$TARGET/etc/skel/"
+cp -a /home/bypassos/.config /home/bypassos/.bashrc /home/bypassos/.bash_profile "$TARGET/etc/skel/" 2>/dev/null || true
 
-chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" grub-mkconfig -o /boot/grub/grub.cfg
+chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" grub-mkconfig -o /boot/grub/grub.cfg || {
+    echo "Error: grub-mkconfig failed!"
+    exit 1
+}
 
 chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" userdel -r bypassos 2>/dev/null || true
 chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" id user >/dev/null 2>&1 || \
     chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" useradd -m -s /bin/bash user
 
 
+mkdir -p "$TARGET/etc/sudoers.d"
 echo "user ALL=(ALL:ALL) ALL" > "$TARGET/etc/sudoers.d/10-user"
 chmod 440 "$TARGET/etc/sudoers.d/10-user"
 rm -f "$TARGET/etc/sudoers.d/99-live-nopasswd"
