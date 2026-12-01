@@ -1,4 +1,5 @@
 #!/bin/bash
+set -euo pipefail   # Stop script if that give any error
 
 print_banner() {
     clear
@@ -212,80 +213,164 @@ cleanup() {
     fi
 
 }
+trap cleanup EXIT INT TERM
+
+mount "$PART_ROOT" "$TARGET" || {
+    echo "Error: Failed to mount root partition $PART_ROOT!"
+    exit 1
+}
+
+mkdir -p "$TARGET/boot/efi" || {
+    echo "Error: Failed to create $TARGET/boot/efi directory!"
+    exit 1
+}
+
+mount "$PART_EFI" "$TARGET/boot/efi" || {
+    echo "Error: Failed to mount EFI partition $PART_EFI!"
+    exit 1
+}
 
 
-mkdir -p /mnt/boot/efi
-mount "$PART_EFI" /mnt/boot/efi
+
+print_banner
+echo "   * Copying system files (this may take a few minutes)..."
+
+tar --one-file-system -cf - \
+  --exclude='proc'           \
+  --exclude='sys'             \
+  --exclude='dev'              \
+  --exclude='run'               \
+  --exclude='tmp'                \
+  --exclude='mnt'                 \
+  --exclude='media'                \
+  --exclude='lost+found'            \
+  --exclude='home'                   \
+  --exclude='boot/efi'                \
+  --exclude="${TARGET#/}"              \
+  -C / . | tar -C "$TARGET" -xpf - || {
+    echo "Error: Failed to copy system files!"
+    exit 1
+}
+
+if [ ! -d "$TARGET/etc" ] || [ ! -d "$TARGET/usr" ]; then
+    echo "Error: System copy is incomplete!"
+    exit 1
+fi
 
 
-clear
-my_fun
-echo ""
-echo "* Copying system files. This takes a few minutes..."
-
-tar -cf - --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run --exclude=/tmp --exclude=/mnt --exclude=/lost+found --exclude=/home / | tar -C /mnt -xpf -
-
-
-clear
-my_fun
-echo ""
-echo "* Generating fstab (disk table)..."
+print_banner
+echo "   * Generating fstab (disk table)..."
 
 UUID_ROOT=$(blkid -s UUID -o value "$PART_ROOT")
 UUID_EFI=$(blkid -s UUID -o value "$PART_EFI")
 
-cat > /mnt/etc/fstab <<EOF
+if [ -z "$UUID_ROOT" ] || [ -z "$UUID_EFI" ]; then
+    echo "Error: Failed to get UUID for $PART_ROOT or $PART_EFI!"
+    exit 1
+fi
+
+print_banner
+echo "   * Writing to fstab..."
+
+cat > "$TARGET/etc/fstab" <<EOF
 UUID=$UUID_ROOT / ext4 defaults 0 1
 UUID=$UUID_EFI /boot/efi vfat umask=0077 0 1
 EOF
 
+print_banner
+echo "   * Create an empty system directory for future 'chroot' and system work..."
+mkdir -p "$TARGET"/{proc,sys,dev,run,tmp,mnt,media,home}
+chmod 1777 "$TARGET/tmp"
 
-clear
-my_fun
-echo ""
-echo "* Preparing chroot environment..."
 
-mkdir -p /mnt/dev /mnt/proc /mnt/sys
+print_banner
+echo "   * Preparing chroot environment..."
 
-mount --bind /dev /mnt/dev
-mount --bind /proc /mnt/proc
-mount --bind /sys /mnt/sys
 
-echo "* Installing GRUB and creating user..."
+mount --rbind /dev "$TARGET/dev"
+mount --make-rslave "$TARGET/dev"
 
-chroot /mnt /bin/bash -c "grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=BypassOS"
-chroot /mnt /bin/bash -c "grub-mkconfig -o /boot/grub/grub.cfg"
-chroot /mnt /bin/bash -c "useradd -m -s /bin/bash user"
+mount --rbind /sys "$TARGET/sys"
+mount --make-rslave "$TARGET/sys"
 
-clear
-echo ""
-echo ""
+mount --rbind /run "$TARGET/run"
+mount --make-rslave "$TARGET/run"
+
+mount -t proc /proc "$TARGET/proc"
+
+print_banner
+echo "   * Installing GRUB and creating user..."
+
+CHROOT_PATH="PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+for tool in grub-install grub-mkconfig useradd passwd; do
+    if ! chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" /bin/bash -c "command -v $tool >/dev/null 2>&1"; then
+        echo "Error: Required tool '$tool' is missing inside target system!"
+        exit 1
+    fi
+done
+
+chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" /bin/bash -c \
+  "grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=BypassOS" || {
+    echo "Error: grub-install failed!"
+    exit 1
+}
+
+mkdir -p "$TARGET/etc/skel"
+cp -a /home/bypassos/.config /home/bypassos/.bashrc /home/bypassos/.bash_profile "$TARGET/etc/skel/"
+
+chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" grub-mkconfig -o /boot/grub/grub.cfg
+
+chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" userdel -r bypassos 2>/dev/null || true
+chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" id user >/dev/null 2>&1 || \
+    chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" useradd -m -s /bin/bash user
+
+
+echo "user ALL=(ALL:ALL) ALL" > "$TARGET/etc/sudoers.d/10-user"
+chmod 440 "$TARGET/etc/sudoers.d/10-user"
+rm -f "$TARGET/etc/sudoers.d/99-live-nopasswd"
+sed -i 's/bypassos/user/g' "$TARGET/etc/systemd/system/getty@tty1.service.d/"* 2>/dev/null || true
+
+print_banner
 echo "========================================="
 echo " Please set a password for user 'user'   "
 echo "========================================="
 echo ""
 echo ""
-chroot /mnt passwd user
+chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" passwd user
 
-sync
-sleep 2
 
 clear
-my_fun
+print_banner
 echo ""
 echo "* Finishing up..."
 
-umount /mnt/dev
-umount /mnt/proc
-umount /mnt/sys
-
-umount /mnt/boot/efi
-umount /mnt
+sync
+umount -R "$TARGET"
+rmdir "$TARGET"
 
 clear
-my_fun
 echo ""
 echo ""
 echo "                                           INSTALLATION COMPLETE!                                 "
 echo "                             You can now reboot and remove the installation media.  "
 echo ""
+echo "                                         Thank you for your trust"
+echo "                                  ⠀⠀⠀⠀⠀⠀⢀⣀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣀⡀⣀⠀⠀⠀⠀⠀⠀"
+echo "                                  ⠀⠀⢀⣤⣶⡿⡿⡛⣟⡻⡿⣷⣦⣀⠀⠀⠀⠀⠀⣀⣴⣾⠿⡟⡛⡛⡿⣿⣶⣄⡂⠀⠀"
+echo "                                  ⠀⣰⣾⡿⢫⣊⣎⣍⣡⡩⢵⣉⡙⢿⣧⡄⠀⣠⣾⡿⢋⣙⡏⢃⡙⡇⡁⡋⣙⢿⣷⡄⠀"
+echo "                                  ⢠⣿⣿⡽⣟⣿⣻⣛⣧⣿⣭⣷⣻⣯⣿⣿⣴⣿⣿⣳⢯⣏⡿⣭⣟⣿⣹⣟⣻⣧⢿⣿⡄"
+echo "                                  ⣿⣿⣿⣹⣿⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣾⣷⣿⣷⣿⣾⣿⣿"
+echo "                                  ⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿"
+echo "                                  ⢹⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡏"
+echo "                                  ⠈⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠁"
+echo "                                  ⠀⠘⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠃⠀"
+echo "                                  ⠀⠀⠘⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠃⠀⠀"
+echo "                                  ⠀⠀ ⠈⢿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡟⠁⠀⠀⠀"
+echo "                                  ⠀⠀⠀⠀⠀⠙⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠋⠀⠀⠀⠀⠀"
+echo "                                  ⠀⠀ ⠀⠀⠀⠈⠻⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠟⠁⠀⠀⠀⠀⠀⠀"
+echo "                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠈⢿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠁⠀⠀⠀⠀⠀⠀⠀⠀"
+echo "                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠹⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠟⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀"
+echo "                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠻⣿⣿⣿⣿⣿⣿⣿⠟⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀"
+echo "                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠻⣿⣿⣿⠟⠁ ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀"
+echo "                                  ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠛⠁⠀⠀⠀⠀⠀⠀ ⠀⠀⠀⠀⠀⠀⠀⠀"
