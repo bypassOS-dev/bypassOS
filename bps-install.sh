@@ -1,6 +1,7 @@
 #!/bin/bash
 
-my_fun() {
+print_banner() {
+    clear
     echo "================================================================================="
     echo "                           BypassOS 0.1 Installer                                "
     echo "================================================================================="
@@ -10,32 +11,31 @@ my_fun() {
     echo ""
 }
 
-clear
+print_banner
 
-echo "================================================================================="
-echo "                           BypassOS 0.1 Installer                                "
-echo "================================================================================="
-echo ""
-echo ""
-echo ""
+# First bug: We did't check all utility at once!
+# Rigth way:  
+REQUIRED_TOOLS=(parted mkfs.fat mkfs.ext4 tar chroot blkid lsblk partprobe udevadm mountpoint findmnt awk)
 
-if command -v lsblk >/dev/null 2>&1; then
-    echo "Available disks in the system:"
-    echo "---------------------------------------------------------"
-    lsblk -d -o NAME,SIZE,MODEL,TYPE
-    echo "---------------------------------------------------------"
-else
-    echo "                          * * * Error * * *                                  "
-    echo ""
-    echo "Utility 'lsblk' is not found. Please install it."
-    echo ""
-    echo ""
+have_error=0
+for tool in "${REQUIRED_TOOLS[@]}"; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        echo "Error: Required utility '$tool' is not found!"
+        have_error=1
+    fi
+done
 
-    read -p "Press Enter to exit..."
-
+if (( have_error ))  then
     exit 1
 fi
 
+# Second error: bad output
+# This way better:
+echo "Available disks in the system:"                                                  # Output will lock that:
+echo "---------------------------------------------------------"                      #  NAME       SIZE     MODEL                   TRAN   TYPE
+lsblk -dp -o NAME,SIZE,MODEL,TRAN,TYPE | awk 'NR==1 || $NF=="disk"'                   #  /dev/sda   119.2G   COOL_DISK 128GB         sata   disk
+echo "---------------------------------------------------------"                      #  /dev/sdb   111.8G   ALSO_COOL_DISK          sata   disk
+echo ""
 echo ""
 echo "" 
 echo "                         Now you must select disk                     "
@@ -45,9 +45,9 @@ echo "                                                                      "
 echo "                                                                      "
 echo ""
 echo ""
-read -p "Choose the target disk from output above (e.g., /dev/sdb): " TARGET_DISK
+read -r -p "Choose the target disk from output above (e.g., /dev/sdb): " TARGET_DISK
 
-if [ -z "$TARGET_DISK" ]; then
+if [ -z "$TARGET_DISK" ]; then 
     echo ""
     echo ""
     echo ""
@@ -55,11 +55,11 @@ if [ -z "$TARGET_DISK" ]; then
     exit 1
 fi
 
-if [ ! -b  "$TARGET_DISK" ]; then
+if [ ! -b "$TARGET_DISK" ]; then
     echo ""
     echo ""
     echo ""
-    echo "Error: Disk '$TARGET_DISK' not found  or isn't a block device."
+    echo "Error: '$TARGET_DISK' isn't disk! Next time choose DISK!"
     exit 1
 fi
 
@@ -264,10 +264,3 @@ echo ""
 echo "                                           INSTALLATION COMPLETE!                                 "
 echo "                             You can now reboot and remove the installation media.  "
 echo ""
-
-
-
-
-
-
-
