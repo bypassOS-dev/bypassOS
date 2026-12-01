@@ -15,7 +15,7 @@ print_banner
 
 # First bug: We did't check all utility at once!
 # Rigth way:  
-REQUIRED_TOOLS=(parted mkfs.fat mkfs.ext4 tar chroot blkid lsblk partprobe udevadm mountpoint findmnt awk)
+REQUIRED_TOOLS=(parted mkfs.fat mkfs.ext4 tar chroot blkid lsblk partprobe udevadm mountpoint findmnt awk passwd)
 
 have_error=0
 for tool in "${REQUIRED_TOOLS[@]}"; do
@@ -63,12 +63,19 @@ if [ ! -b "$TARGET_DISK" ]; then
     exit 1
 fi
 
-if mount | grep -q "^$TARGET_DISK"; then
+if lsblk -no MOUNTPOINT "$TARGET_DISK" | grep -qv '^$'; then
     echo ""
     echo ""
     echo ""
-    echo "         Error: Disk '$TARGET_DISK' is currently mounted/in use!"
-    echo "*** You cannot install the system on the disk you are currently using ***"
+    echo "Error: Disk '$TARGET_DISK' or one of its partitions is currently mounted or used as swap!"
+    exit 1
+fi
+
+if lsblk -no TYPE "$TARGET_DISK" | grep -qE '^(lvm|crypt|raid|md)$'; then
+    echo ""
+    echo ""
+    echo ""
+    echo "Error: Disk '$TARGET_DISK' contains active LVM, RAID, or encrypted volumes!"
     exit 1
 fi
 
@@ -76,7 +83,7 @@ fi
 echo ""
 echo ""
 echo "Selected disk: $TARGET_DISK"
-read -p "Press Enter to start formatting and installing, or Ctrl+C to CANCEL..."
+read -r -p "Press Enter to start formatting and installing, or Ctrl+C to CANCEL..."
 
 clear
 
@@ -92,76 +99,51 @@ echo "!!!  To cancel, press Ctrl+C.                                             
 echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
 echo ""
 
-read -p "Type 'YES' to continue: " CONFIRM
+read -r -p "Type 'YES' to continue: " CONFIRM
 
 if [ "$CONFIRM" != "YES" ]; then
     echo "Installation cancelled by user."
     exit 1
 fi
 
-clear
+print_banner
+echo "   * Create a new partition table in GPT format..."
 
-echo "================================================================================="
-echo "                           BypassOS 0.1 Installer                                "
-echo "================================================================================="
-echo ""
-echo ""
-echo ""
-echo "Starting installation..."
-echo ""
-echo "* Checking required utilities..."
-
-REQUIRED_TOOLS="parted mkfs.fat mkfs.ext4 tar chroot blkid lsblk"
-
-for tool in $REQUIRED_TOOLS; do
-    if ! command -v "$tool" >/dev/null 2>&1; then
-        echo ""
-        echo "========================================================="
-        echo " Error: Required utility '$tool' is not found!"
-        echo " Please install it before running the installer."
-        echo "========================================================="
-        exit 1
-    fi
-done
-clear
-my_fun
-echo ""
-echo "All utilities found. Proceeding..."
-
-clear
-my_fun
-echo ""
-echo "* Create a new partition table in GPT format..."
-
-parted -s "$TARGET_DISK" mklabel gpt
+parted -s "$TARGET_DISK" mklabel gpt || {
+    echo "Error: Failed to create GPT partition table on $TARGET_DISK!"
+    exit 1
+}
 
 
-clear
-my_fun
-echo ""
-echo "* Create first partition with size 512MiB..."
+print_banner
+echo "   * Create first partition with size 512MiB..."
 
-parted -s "$TARGET_DISK" mkpart primary fat32 1MiB 513MiB
+parted -s "$TARGET_DISK" mkpart ESP fat32 1MiB 513MiB || {
+    echo "Error: Failed to create EFI partition on $TARGET_DISK!"
+    exit 1
+}
 
-clear
-my_fun
-echo ""
-echo "* Set ESP-flag..."
-parted -s "$TARGET_DISK" set 1 esp on
+print_banner
+echo "   * Set ESP-flag..."
+parted -s "$TARGET_DISK" set 1 esp on || {
+    echo "Error: Failed to set ESP flag on partition 1 of $TARGET_DISK!"
+    exit 1
+}
 
-clear
-my_fun
-echo ""
-echo "* Create second partition..."
+print_banner
+echo "   * Create second partition..."
 
-parted -s "$TARGET_DISK" mkpart primary ext4 513MiB 100%
+parted -s "$TARGET_DISK" mkpart root ext4 513MiB 100% || {
+    echo "Error: Failed to create root partition on $TARGET_DISK!"
+    exit 1
+}
 
-clear
-my_fun
-echo ""
-echo "* waiting for Linux to update the files..."
-sleep 2
 
+print_banner
+echo "    * waiting for Linux to update the files..."
+
+partprobe "$TARGET_DISK" || true
+udevadm settle
 
 if [[ "$TARGET_DISK" == *"nvme"* ]]; then
     PART_EFI="${TARGET_DISK}p1"
