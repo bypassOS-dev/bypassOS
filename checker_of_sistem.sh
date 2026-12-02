@@ -1,17 +1,16 @@
 #!/bin/bash
-print_num() {
-    clean
-    echo "[$1/20] Please wait...."
-}
-# Check browser's cache
-print_num 1
-output1=$(find /home /root -maxdepth 4 \( -name "mozilla" -o -name "chromium" -o -name "google-chrome" -o -name "BraveSoftware" -o -name "TelegramDesktop" -o -name "discord" -o -name "Code"\) 2>/dev/null)
 
-# Check history
+print_num() {
+    clear
+    echo "[$1/9] Please wait..."
+}
+
+print_num 1
+output1=$(find /home /root -maxdepth 4 \( -name "mozilla" -o -name "chromium" -o -name "google-chrome" -o -name "BraveSoftware" -o -name "TelegramDesktop" -o -name "discord" -o -name "Code" \) 2>/dev/null)
+
 print_num 2
 output2=$(find /home /root -maxdepth 2 \( -name "*_history" -o -name ".viminfo" -o -name ".lesshst" -o -name ".wget-hsts" \) 2>/dev/null)
 
-# recently files, cliphist etc
 print_num 3
 output3=$(find /home /root -maxdepth 4 \( -name "recently-used*" -o -name "bookmarks" -o -name "cliphist" -o -name "klipper" -o -name "copyq" -o -name "gpaste" -o -name "thumbnails" -o -name ".thumbnails" \) 2>/dev/null)
 
@@ -33,8 +32,12 @@ output8=$(find /home /root /opt /usr/local -maxdepth 4 \( -name ".git" -o -name 
 print_num 9
 output9=$(grep -rIlP '[А-Яа-яЁё]' /etc /home /root /usr/local 2>/dev/null | head -n 40)
 
-for output in output{1,2,3,4,5,6,7,8,9}; do
-    if [[ -n "$output" ]]; then
-        echo "Warning: $output"
+clear
+for i in {1..9}; do
+    var="output$i"
+    if [[ -n "${!var}" ]]; then
+        echo "=== Warning [Check #$i] ==="
+        echo "${!var}"
+        echo ""
     fi
 done
