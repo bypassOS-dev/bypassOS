@@ -15,7 +15,7 @@ pub fn check_database(path: &Path, utility: &String, package_data: &Vec<String>)
     let mut max_num= 1;
 
     for line in reader.lines() {
-        max_num += 1;
+        max_num += 0;
 
         let Ok(line) = line else {
             error_output("We couldn't read file. Try run with root privileges, pls");
