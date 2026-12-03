@@ -27,7 +27,7 @@ print_banner
 
 # First bug: We did't check all utility at once!
 # Rigth way:  
-REQUIRED_TOOLS=(parted mkfs.fat mkfs.ext4 tar chroot blkid lsblk partprobe udevadm mountpoint findmnt awk passwd)
+REQUIRED_TOOLS=(parted mkfs.fat mkfs.ext4 tar chroot blkid lsblk partprobe udevadm mountpoint findmnt awk openssl)
 
 have_error=0
 for tool in "${REQUIRED_TOOLS[@]}"; do
@@ -346,10 +346,12 @@ for tool in grub-install grub-mkconfig useradd passwd; do
 done
 
 chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" /bin/bash -c \
-  "grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=BypassOS --no-nvram --removable" || {
+  "grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=BypassOS" || {
     echo "Error: grub-install failed!"
     exit 1
 }
+chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" /bin/bash -c \
+  "grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=BypassOS --no-nvram --removable" || true
 
 mkdir -p "$TARGET/etc/skel"
 cp -a /home/bypassos/.config /home/bypassos/.bashrc /home/bypassos/.bash_profile "$TARGET/etc/skel/" 2>/dev/null || true
@@ -377,9 +379,17 @@ echo "========================================="
 echo ""
 echo ""
 
-mount -t devpts devpts "$TARGET/dev/pts" 2>/dev/null || true
-until chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" passwd user; do echo "Try again"; done
-umount "$TARGET/dev/pts" 2>/dev/null || true
+while true; do
+    read -rsp "New password: " P1; echo ""
+    read -rsp "Retype password: " P2; echo ""
+    if [ -n "$P1" ] && [ "$P1" = "$P2" ]; then
+        HASH=$(openssl passwd -6 "$P1")
+        sed -i "s|^user:[^:]*:|user:${HASH}:|" "$TARGET/etc/shadow"
+        unset P1 P2 HASH
+        break
+    fi
+    echo "Passwords do not match or empty. Try again."
+done
 
 
 clear
