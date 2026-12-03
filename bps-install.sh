@@ -346,7 +346,7 @@ for tool in grub-install grub-mkconfig useradd passwd; do
 done
 
 chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" /bin/bash -c \
-  "grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=BypassOS" || {
+  "grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=BypassOS --no-nvram --removable" || {
     echo "Error: grub-install failed!"
     exit 1
 }
@@ -376,7 +376,10 @@ echo " Please set a password for user 'user'   "
 echo "========================================="
 echo ""
 echo ""
-chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" passwd user
+
+mount -t devpts devpts "$TARGET/dev/pts" 2>/dev/null || true
+until chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" passwd user; do echo "Try again"; done
+umount "$TARGET/dev/pts" 2>/dev/null || true
 
 
 clear
