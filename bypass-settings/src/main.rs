@@ -1,6 +1,8 @@
 use eframe::egui;
+mod wifi_list;
 
-fn main() {
+#[tokio::main]
+async fn main() {
     let option = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1000.0, 700.0]),
@@ -15,13 +17,15 @@ fn main() {
 }
 
 struct MyApp {
-    is_wifi_clicked: bool
+    is_wifi_clicked: bool,
+    for_wifi: tokio::task::JoinHandle<(i32, String)>,
 }
 
 impl Default for MyApp {
     fn default() -> Self {
         Self {
-            is_wifi_clicked: false
+            is_wifi_clicked: false,
+            for_wifi: tokio::spawn(wifi_list::wifi()),
         }
     }
 }
@@ -97,10 +101,18 @@ impl eframe::App for MyApp {
             
             egui::CentralPanel::default().show(ctx, |ui| {
                 if self.is_wifi_clicked {
-                     ui.heading("List of wi-fi: ");
-                     ui.add_space(10.0);
-                     ui.label("wi-fi");
-                     ui.label("FREE_Wi-fi_NOT_STEALER");
+                    if self.for_wifi.is_finished() {
+                        let text = egui::RichText::new("List of Wi-Fi:")
+                            .color(egui::Color32::BLACK)
+                            .strong()
+                            .size(20.0);
+                        ui.heading(text);
+
+                        let task = &self.for_wifi;
+                    }
+                    
+
+                    
                 } else {
                     ui.heading("HELLO");
                 }
