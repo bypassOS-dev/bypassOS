@@ -1,4 +1,5 @@
 use eframe::egui;
+use poll_promise::Promise;
 mod wifi_list;
 
 #[tokio::main]
@@ -18,14 +19,14 @@ async fn main() {
 
 struct MyApp {
     is_wifi_clicked: bool,
-    for_wifi: tokio::task::JoinHandle<(i32, String)>,
+    for_wifi: Promise<(i32, String)>,
 }
 
 impl Default for MyApp {
     fn default() -> Self {
         Self {
             is_wifi_clicked: false,
-            for_wifi: tokio::spawn(wifi_list::wifi()),
+            for_wifi: Promise::spawn_async(wifi_list::wifi()),
         }
     }
 }
@@ -33,6 +34,7 @@ impl Default for MyApp {
 impl eframe::App for MyApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         egui::CentralPanel::default().show(ctx, |_ui| {
+            ctx.set_visuals(egui::Visuals::light());
             egui::SidePanel::left("left_menu")
                 .exact_width(180.0) 
                 .show(ctx, |ui| {
@@ -42,16 +44,16 @@ impl eframe::App for MyApp {
                         ui.scope(|ui| {
                             let visual = &mut ui.visuals_mut().widgets;
                             //=================================================================
-                            visual.inactive.weak_bg_fill = egui::Color32::from_rgb(170,170,170);
+                            visual.inactive.weak_bg_fill = egui::Color32::from_rgb(70,70,70);
 
-                            visual.hovered.weak_bg_fill = egui::Color32::from_rgb(200,200,200);
+                            visual.hovered.weak_bg_fill = egui::Color32::from_rgb(80,80, 80);
                             visual.hovered.expansion = -3.0;
 
-                            visual.active.weak_bg_fill = egui::Color32::from_rgb(250, 250, 250);
+                            visual.active.weak_bg_fill = egui::Color32::from_rgb(90, 90, 90);
                             visual.active.expansion = -6.0;
                             //=================================================================
                             let text = egui::RichText::new("Quick Settings")
-                                .color(egui::Color32::BLACK)
+                                .color(egui::Color32::WHITE)
                                 .strong()
                                 .size(14.0);   
                             let btn = egui::Button::new(text);
@@ -60,7 +62,7 @@ impl eframe::App for MyApp {
                             }
 
                             let text = egui::RichText::new("Display")
-                                .color(egui::Color32::BLACK)
+                                .color(egui::Color32::WHITE)
                                 .strong()
                                 .size(14.0);   
                             let btn = egui::Button::new(text);
@@ -69,7 +71,7 @@ impl eframe::App for MyApp {
                             }
 
                             let text = egui::RichText::new("Wallpaper")
-                                .color(egui::Color32::BLACK)
+                                .color(egui::Color32::WHITE)
                                 .strong()
                                 .size(16.0);   
                             let btn = egui::Button::new(text);
@@ -78,7 +80,7 @@ impl eframe::App for MyApp {
                             }
 
                             let text = egui::RichText::new("Wi-fi")
-                                .color(egui::Color32::BLACK)
+                                .color(egui::Color32::WHITE)
                                 .strong()
                                 .size(14.0);   
                             let btn = egui::Button::new(text);
@@ -87,7 +89,7 @@ impl eframe::App for MyApp {
                             }
 
                             let text = egui::RichText::new("Date & Time")
-                                .color(egui::Color32::BLACK)
+                                .color(egui::Color32::WHITE)
                                 .strong()
                                 .size(14.0);   
                             let btn = egui::Button::new(text);
@@ -101,18 +103,27 @@ impl eframe::App for MyApp {
             
             egui::CentralPanel::default().show(ctx, |ui| {
                 if self.is_wifi_clicked {
-                    if self.for_wifi.is_finished() {
-                        let text = egui::RichText::new("List of Wi-Fi:")
-                            .color(egui::Color32::BLACK)
-                            .strong()
-                            .size(20.0);
-                        ui.heading(text);
+                    if let Some((code, wifi)) = self.for_wifi.ready() {
+                        if *code == 1 {
+                            let text = egui::RichText::new("List of Wi-Fi:")
+                                .color(egui::Color32::BLACK)
+                                .strong()
+                                .size(25.0);
+                            ui.heading(text);
 
-                        let task = &self.for_wifi;
+                            ui.heading(wifi);
+                        } else {
+                            let text = egui::RichText::new("List of Wi-Fi:")
+                                .color(egui::Color32::BLACK)
+                                .strong()
+                                .size(20.0);
+                            ui.heading(text);
+
+                            ui.add_space(20.0);
+
+                            ui.heading(wifi);
+                        }
                     }
-                    
-
-                    
                 } else {
                     ui.heading("HELLO");
                 }
