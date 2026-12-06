@@ -1,32 +1,29 @@
 #!/bin/bash
-set -euo pipefail   # Stop script if that give any error
+set -euo pipefail   # Stop script if that throws any errors
 
 print_banner() {
     clear
     echo "================================================================================="
     echo "                           BypassOS 0.1 Installer                                "
     echo "================================================================================="
-    echo ""
-    echo ""
-    echo ""
-    echo ""
+    echo -e "\n\n"
 }
 
+# Check: Is unstaller runned as root? Else stop install!
 if [ "$(id -u)" -ne 0 ]; then
     echo "Error: Please run this installer as root!"
     exit 1
 fi
 
+# User could have Legacy-BIOS instead of UEFI, so check it:
 if [ ! -d /sys/firmware/efi ]; then
     echo "Error: System is not booted in UEFI mode!"
     exit 1
 fi
 
-
 print_banner
 
-# First bug: We did't check all utility at once!
-# Rigth way:  
+# List of depends: 
 REQUIRED_TOOLS=(parted mkfs.fat mkfs.ext4 tar chroot blkid lsblk partprobe udevadm mountpoint findmnt awk openssl)
 
 have_error=0
@@ -42,8 +39,6 @@ if (( have_error ))  then
 fi
 
 
-# Second error: bad output
-# This way better:
 echo "Available disks in the system:"                                                  # Output will lock that:
 echo "---------------------------------------------------------"                      #  NAME       SIZE     MODEL                   TRAN   TYPE
 lsblk -dp -o NAME,SIZE,MODEL,TRAN,TYPE | awk 'NR==1 || $NF=="disk"'                   #  /dev/sda   119.2G   COOL_DISK 128GB         sata   disk
@@ -61,17 +56,13 @@ echo ""
 read -r -p "Choose the target disk from output above (e.g., /dev/sdb): " TARGET_DISK
 
 if [ -z "$TARGET_DISK" ]; then 
-    echo ""
-    echo ""
-    echo ""
+    echo -e "\n\n"
     echo "You didn't enter anything. Exiting."
     exit 1
 fi
 
 if [ ! -b "$TARGET_DISK" ]; then
-    echo ""
-    echo ""
-    echo ""
+    echo -e "\n\n"
     echo "Error: '$TARGET_DISK' isn't disk! Next time choose DISK!"
     exit 1
 fi
@@ -82,35 +73,20 @@ if [ "$DISK_TYPE" != "disk" ]; then
     exit 1
 fi
 
-
-
 if lsblk -no MOUNTPOINT "$TARGET_DISK" | grep -qv '^$'; then
-    echo ""
-    echo ""
-    echo ""
-    echo "Error: Disk '$TARGET_DISK' or one of its partitions is currently mounted or used as swap!"
-    exit 1
-fi
-
-if lsblk -no MOUNTPOINT "$TARGET_DISK" | grep -qv '^$'; then
+    echo -e "\n\n"
     echo "Error: Disk '$TARGET_DISK' or one of its partitions is currently mounted or used as swap!"
     exit 1
 fi
 
 if lsblk -no TYPE "$TARGET_DISK" | grep -qE '^(lvm|crypt|raid[0-9]*|md|dm|mpath)$'; then
-    echo ""
-    echo ""
-    echo ""
+    echo -e "\n\n"
     echo "Error: Disk '$TARGET_DISK' contains active LVM, RAID, or encrypted volumes!"
     exit 1
 fi
 
 
-
-
-echo ""
-echo ""
-echo "Selected disk: $TARGET_DISK"
+echo -e "\n\nSelected disk: $TARGET_DISK"
 read -r -p "Press Enter to start formatting and installing, or Ctrl+C to CANCEL..."
 
 
@@ -134,10 +110,6 @@ if [ "$CONFIRM" != "YES" ]; then
     echo "Installation cancelled by user."
     exit 1
 fi
-
-
-
-
 
 
 print_banner
@@ -263,22 +235,17 @@ mount "$PART_EFI" "$TARGET/boot/efi" || {
 print_banner
 echo "   * Copying system files (this may take a few minutes)..."
 
-tar --one-file-system -cf - \
-  --exclude='proc'           \
-  --exclude='sys'             \
-  --exclude='dev'              \
-  --exclude='run'               \
-  --exclude='tmp'                \
-  --exclude='mnt'                 \
-  --exclude='media'                \
-  --exclude='lost+found'            \
-  --exclude='home'                   \
-  --exclude='boot/efi'                \
-  --exclude="${TARGET#/}"              \
-  -C / . | tar -C "$TARGET" -xpf - || {
-    echo "Error: Failed to copy system files!"
-    exit 1
-}
+for dir in bin boot etc lib lib64 opt root sbin srv usr var; do
+    if [ -e "/$dir" ]; then
+        cp -a "/$dir" "$TARGET/" || {
+            echo "Error: Failed to copy /$dir!"
+            exit 1
+        }
+    fi
+done
+mkdir -p "$TARGET"/{dev,proc,sys,run,tmp,mnt,media,home}
+chmod 1777 "$TARGET/tmp"
+
 
 if [ ! -d "$TARGET/etc" ] || [ ! -d "$TARGET/usr" ]; then
     echo "Error: System copy is incomplete!"
@@ -356,6 +323,12 @@ chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" /bin/bash -c \
 mkdir -p "$TARGET/etc/skel"
 cp -a /home/bypassos/.config /home/bypassos/.bashrc /home/bypassos/.bash_profile "$TARGET/etc/skel/" 2>/dev/null || true
 
+if [ -f "$TARGET/etc/default/grub" ]; then
+    grep -q "nvidia-drm.modeset=1" "$TARGET/etc/default/grub" || \
+        sed -i 's/GRUB_CMDLINE_LINUX_DEFAULT="/GRUB_CMDLINE_LINUX_DEFAULT="nvidia-drm.modeset=1 /' "$TARGET/etc/default/grub"
+fi
+
+chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" systemctl enable seatd 2>/dev/null || true
 chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" grub-mkconfig -o /boot/grub/grub.cfg || {
     echo "Error: grub-mkconfig failed!"
     exit 1
@@ -364,6 +337,9 @@ chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" grub-mkconfig -o /boot/grub/grub.cf
 chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" userdel -r bypassos 2>/dev/null || true
 chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" id user >/dev/null 2>&1 || \
     chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" useradd -m -s /bin/bash user
+for grp in video render input audio storage network wheel _seatd seat; do
+    chroot "$TARGET" /usr/bin/env "$CHROOT_PATH" usermod -aG "$grp" user 2>/dev/null || true
+done
 
 
 mkdir -p "$TARGET/etc/sudoers.d"
