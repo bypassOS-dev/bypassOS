@@ -114,25 +114,18 @@ fi
 
 print_banner
 echo "   * Create a new partition table in GPT format..."
-
 parted -s "$TARGET_DISK" mklabel gpt || {
     echo "Error: Failed to create GPT partition table on $TARGET_DISK!"
     exit 1
 }
 
 
-
-
-
 print_banner
 echo "   * Create first partition with size 512MiB..."
-
 parted -s "$TARGET_DISK" mkpart ESP fat32 1MiB 513MiB || {
     echo "Error: Failed to create EFI partition on $TARGET_DISK!"
     exit 1
 }
-
-
 
 
 print_banner
@@ -143,26 +136,18 @@ parted -s "$TARGET_DISK" set 1 esp on || {
 }
 
 
-
-
 print_banner
 echo "   * Create second partition..."
-
 parted -s "$TARGET_DISK" mkpart root ext4 513MiB 100% || {
     echo "Error: Failed to create root partition on $TARGET_DISK!"
     exit 1
 }
 
 
-
-
 print_banner
 echo "    * Waiting for Linux to update the files..."
-
 partprobe "$TARGET_DISK" || true
 udevadm settle
-
-
 
 
 print_banner
@@ -170,7 +155,6 @@ echo "   * Matching the created partitions..."
 mapfile -t PARTS < <(lsblk -lnpo NAME,TYPE "$TARGET_DISK" | awk '$2=="part" {print $1}')
 PART_EFI="${PARTS[0]:-}"
 PART_ROOT="${PARTS[1]:-}"
-
 if [ ! -b "$PART_EFI" ] || [ ! -b "$PART_ROOT" ]; then
     echo "Error: Failed to detect created partitions on $TARGET_DISK!"
     exit 1

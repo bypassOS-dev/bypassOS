@@ -103,18 +103,37 @@ impl eframe::App for MyApp {
             
             egui::CentralPanel::default().show(ctx, |ui| {
                 if self.is_wifi_clicked {
+                    ui.vertical_centered(|ui| {
+                        let text = egui::RichText::new("Wi-fi settings")
+                                .color(egui::Color32::BLACK)
+                                .strong()
+                                .size(30.0);
+                        ui.heading(text);
+                    });
+
+                    ui.separator();
+
                     if let Some((code, wifi)) = self.for_wifi.ready() {
-                        if *code == 1 {
+                        if *code == 0 {
                             let text = egui::RichText::new("List of Wi-Fi:")
                                 .color(egui::Color32::BLACK)
                                 .strong()
-                                .size(25.0);
+                                .size(20.0);
                             ui.heading(text);
 
-                            ui.heading(wifi);
+                            for line in wifi.lines() {
+                                let line = format!("      {}", line);
+
+                                let line = egui::RichText::new(line)
+                                    .color(egui::Color32::BLACK)
+                                    .size(15.0);
+
+                                ui.heading(line);
+                            }
+                            
                         } else {
-                            let text = egui::RichText::new("List of Wi-Fi:")
-                                .color(egui::Color32::BLACK)
+                            let text = egui::RichText::new("[Error] (if u don't developer just restart or google this error)")
+                                .color(egui::Color32::RED)
                                 .strong()
                                 .size(20.0);
                             ui.heading(text);
@@ -124,7 +143,19 @@ impl eframe::App for MyApp {
                             ui.heading(wifi);
                         }
                     } else {
-                        ui.heading("Checking ur network...");
+                        ui.vertical_centered(|ui| {
+                        let text = egui::RichText::new("List of Wi-Fi:")
+                            .color(egui::Color32::BLACK)
+                            .strong()
+                            .size(20.0);
+                        ui.heading(text);
+                        });
+
+                        ui.heading("Please wait, we are checking your network....");
+
+                        ui.add_space(150.0);
+
+                        ui.separator();
                     }
                 } else {
                     ui.heading("HELLO");
