@@ -25,7 +25,7 @@
 - Boot your PC and select the USB drive with bypassOS.
 - Try it live or install it to your disk:
   ```bash
-  sudo ./install_bypassos.sh
+  sudo ./bypassOS-install.sh
   ```
 
 ## Roadmap
