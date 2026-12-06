@@ -123,6 +123,8 @@ impl eframe::App for MyApp {
 
                             ui.heading(wifi);
                         }
+                    } else {
+                        ui.heading("Checking ur network...");
                     }
                 } else {
                     ui.heading("HELLO");
