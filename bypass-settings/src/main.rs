@@ -1,6 +1,7 @@
 use eframe::egui;
 use poll_promise::Promise;
 mod wifi_list;
+mod get_wallpaper;
 
 #[tokio::main]
 async fn main() {
@@ -19,6 +20,8 @@ async fn main() {
 
 struct MyApp {
     is_wifi_clicked: bool,
+    is_quick_clicked: bool,
+    is_wallpaper_clicked: bool,
     for_wifi: Promise<(i32, String)>,
 }
 
@@ -26,6 +29,8 @@ impl Default for MyApp {
     fn default() -> Self {
         Self {
             is_wifi_clicked: false,
+            is_quick_clicked: true,
+            is_wallpaper_clicked: false,
             for_wifi: Promise::spawn_async(wifi_list::wifi()),
         }
     }
@@ -130,7 +135,7 @@ impl eframe::App for MyApp {
 
                                 ui.heading(line);
                             }
-                            
+                            ui.separator();
                         } else {
                             let text = egui::RichText::new("[Error] (if u don't developer just restart or google this error)")
                                 .color(egui::Color32::RED)
@@ -157,6 +162,10 @@ impl eframe::App for MyApp {
 
                         ui.separator();
                     }
+                } else if self.is_quick_clicked {
+
+                } else if self.is_wallpaper_clicked {
+                    
                 } else {
                     ui.heading("HELLO");
                 }
