@@ -173,7 +173,7 @@ impl eframe::App for MyApp {
                         let output = format!("path to wallpaper: {}", text);
                         ui.heading(output);
                     } else {
-                        ui.heading("Please wait, wa are finding your wallpaper...");
+                        ui.heading("Please wait, we are finding your wallpaper...");
                     }
                     
                 } else {
