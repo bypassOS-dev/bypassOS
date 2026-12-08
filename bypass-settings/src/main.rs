@@ -1,5 +1,7 @@
 use eframe::egui;
 use poll_promise::Promise;
+
+use crate::get_wallpaper::get_wallpaper;
 mod wifi_list;
 mod get_wallpaper;
 
@@ -23,15 +25,17 @@ struct MyApp {
     is_quick_clicked: bool,
     is_wallpaper_clicked: bool,
     for_wifi: Promise<(i32, String)>,
+    for_wallpaper: Promise<String>,
 }
 
 impl Default for MyApp {
     fn default() -> Self {
         Self {
             is_wifi_clicked: false,
-            is_quick_clicked: true,
+            is_quick_clicked: false,
             is_wallpaper_clicked: false,
             for_wifi: Promise::spawn_async(wifi_list::wifi()),
+            for_wallpaper: Promise::spawn_async(get_wallpaper()),
         }
     }
 }
@@ -81,7 +85,7 @@ impl eframe::App for MyApp {
                                 .size(16.0);   
                             let btn = egui::Button::new(text);
                             if ui.add_sized([150.0, 40.0], btn).clicked() {
-
+                                self.is_wallpaper_clicked = true
                             }
 
                             let text = egui::RichText::new("Wi-fi")
@@ -165,6 +169,12 @@ impl eframe::App for MyApp {
                 } else if self.is_quick_clicked {
 
                 } else if self.is_wallpaper_clicked {
+                    if let Some(text) = self.for_wallpaper.ready() {
+                        let output = format!("path to wallpaper: {}", text);
+                        ui.heading(output);
+                    } else {
+                        ui.heading("Please wait, wa are finding your wallpaper...");
+                    }
                     
                 } else {
                     ui.heading("HELLO");
