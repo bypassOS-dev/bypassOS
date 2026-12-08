@@ -16,8 +16,11 @@ async fn main() {
     eframe::run_native(
         "Settings", 
         option, 
-        Box::new(|_cc| Ok(Box::new(MyApp::default())))
-    ).unwrap();
+        Box::new(|cc| {
+            egui_extras::install_image_loaders(&cc.egui_ctx);
+            Ok(Box::new(MyApp::default()))
+        }
+    )).unwrap();
 }
 
 struct MyApp {
@@ -170,8 +173,12 @@ impl eframe::App for MyApp {
 
                 } else if self.is_wallpaper_clicked {
                     if let Some(text) = self.for_wallpaper.ready() {
-                        let output = format!("path to wallpaper: {}", text);
-                        ui.heading(output);
+                        ui.heading("Current wallpaper: ");
+                        ui.add(
+                            egui::Image::new(text)
+                                .fit_to_exact_size(egui::vec2(100.0, 100.0))
+                        );
+
                     } else {
                         ui.heading("Please wait, we are finding your wallpaper...");
                     }
