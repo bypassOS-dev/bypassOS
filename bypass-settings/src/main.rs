@@ -5,6 +5,14 @@ use crate::get_wallpaper::get_wallpaper;
 mod wifi_list;
 mod get_wallpaper;
 
+
+#[derive(PartialEq)]
+enum Clicked {
+    Wifi,
+    Quick,
+    Wallpaper,
+    None
+}
 #[tokio::main]
 async fn main() {
     let option = eframe::NativeOptions {
@@ -24,9 +32,7 @@ async fn main() {
 }
 
 struct MyApp {
-    is_wifi_clicked: bool,
-    is_quick_clicked: bool,
-    is_wallpaper_clicked: bool,
+    click: Clicked,
     for_wifi: Promise<(i32, String)>,
     for_wallpaper: Promise<String>,
 }
@@ -34,9 +40,7 @@ struct MyApp {
 impl Default for MyApp {
     fn default() -> Self {
         Self {
-            is_wifi_clicked: false,
-            is_quick_clicked: false,
-            is_wallpaper_clicked: false,
+            click: Clicked::None,
             for_wifi: Promise::spawn_async(wifi_list::wifi()),
             for_wallpaper: Promise::spawn_async(get_wallpaper()),
         }
@@ -45,7 +49,6 @@ impl Default for MyApp {
 
 impl eframe::App for MyApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        egui::CentralPanel::default().show(ctx, |_ui| {
             ctx.set_visuals(egui::Visuals::light());
             egui::SidePanel::left("left_menu")
                 .exact_width(180.0) 
@@ -88,7 +91,7 @@ impl eframe::App for MyApp {
                                 .size(16.0);   
                             let btn = egui::Button::new(text);
                             if ui.add_sized([150.0, 40.0], btn).clicked() {
-                                self.is_wallpaper_clicked = true
+                                self.click = Clicked::Wallpaper;
                             }
 
                             let text = egui::RichText::new("Wi-fi")
@@ -97,7 +100,7 @@ impl eframe::App for MyApp {
                                 .size(14.0);   
                             let btn = egui::Button::new(text);
                             if ui.add_sized([150.0, 40.0], btn).clicked() {
-                                self.is_wifi_clicked = true
+                                self.click = Clicked::Wifi;
                             }
 
                             let text = egui::RichText::new("Date & Time")
@@ -114,7 +117,7 @@ impl eframe::App for MyApp {
                 });
             
             egui::CentralPanel::default().show(ctx, |ui| {
-                if self.is_wifi_clicked {
+                if self.click == Clicked::Wifi {
                     ui.vertical_centered(|ui| {
                         let text = egui::RichText::new("Wi-fi settings")
                                 .color(egui::Color32::BLACK)
@@ -169,9 +172,9 @@ impl eframe::App for MyApp {
 
                         ui.separator();
                     }
-                } else if self.is_quick_clicked {
+                } else if self.click == Clicked::Quick {
 
-                } else if self.is_wallpaper_clicked {
+                } else if self.click == Clicked::Wallpaper {
                     if let Some(text) = self.for_wallpaper.ready() {
                         ui.heading("Current wallpaper: ");
                         ui.add(
@@ -187,6 +190,5 @@ impl eframe::App for MyApp {
                     ui.heading("HELLO");
                 }
             });
-        });
     }
 }
