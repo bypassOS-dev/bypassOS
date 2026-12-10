@@ -176,9 +176,16 @@ impl eframe::App for MyApp {
 
                 } else if self.click == Clicked::Wallpaper {
                     if let Some(text) = self.for_wallpaper.ready() {
+                        let path = text.trim();
+                        let uri = if path.starts_with("file://") {
+                            path.to_string()
+                        } else {
+                            format!("file://{path}")
+                        };
+
                         ui.heading("Current wallpaper: ");
                         ui.add(
-                            egui::Image::new(text)
+                            egui::Image::new(uri)
                                 .fit_to_exact_size(egui::vec2(100.0, 100.0))
                         );
 
