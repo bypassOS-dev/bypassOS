@@ -4,6 +4,7 @@ use poll_promise::Promise;
 use crate::get_wallpaper::get_wallpaper;
 mod wifi_list;
 mod get_wallpaper;
+mod find_out_the_time;
 
 
 #[derive(PartialEq)]
@@ -11,7 +12,9 @@ enum Clicked {
     Wifi,
     Quick,
     Wallpaper,
-    None
+    None, 
+    Display,
+    DateAndTime,
 }
 #[tokio::main]
 async fn main() {
@@ -35,6 +38,7 @@ struct MyApp {
     click: Clicked,
     for_wifi: Promise<(i32, String)>,
     for_wallpaper: Promise<String>,
+    for_date_and_time: Promise<(i32, String)>
 }
 
 impl Default for MyApp {
@@ -43,6 +47,7 @@ impl Default for MyApp {
             click: Clicked::None,
             for_wifi: Promise::spawn_async(wifi_list::wifi()),
             for_wallpaper: Promise::spawn_async(get_wallpaper()),
+            for_date_and_time: Promise::spawn_async(crate::find_out_the_time::find_out_the_time())
         }
     }
 }
@@ -73,7 +78,7 @@ impl eframe::App for MyApp {
                                 .size(14.0);   
                             let btn = egui::Button::new(text);
                             if ui.add_sized([150.0, 40.0], btn).clicked() {
-
+                                self.click = Clicked::Quick
                             }
 
                             let text = egui::RichText::new("Display")
@@ -82,7 +87,7 @@ impl eframe::App for MyApp {
                                 .size(14.0);   
                             let btn = egui::Button::new(text);
                             if ui.add_sized([150.0, 40.0], btn).clicked() {
-
+                                self.click = Clicked::Display
                             }
 
                             let text = egui::RichText::new("Wallpaper")
@@ -109,7 +114,7 @@ impl eframe::App for MyApp {
                                 .size(14.0);   
                             let btn = egui::Button::new(text);
                             if ui.add_sized([150.0, 40.0], btn).clicked() {
-
+                                self.click = Clicked::DateAndTime
                             }
                             //==================================================================
                         })
@@ -173,7 +178,11 @@ impl eframe::App for MyApp {
                         ui.separator();
                     }
                 } else if self.click == Clicked::Quick {
-
+                    let text = egui::RichText::new("Quick Settings:")
+                        .color(egui::Color32::BLACK)
+                        .strong()
+                        .size(20.0);
+                    ui.heading(text);
                 } else if self.click == Clicked::Wallpaper {
                     if let Some(text) = self.for_wallpaper.ready() {
                         let path = text.trim();
@@ -186,15 +195,46 @@ impl eframe::App for MyApp {
                         ui.heading("Current wallpaper: ");
                         ui.add(
                             egui::Image::new(uri)
-                                .fit_to_exact_size(egui::vec2(100.0, 100.0))
+                                .fit_to_exact_size(egui::vec2(320.0, 180.0))
                         );
 
                     } else {
                         ui.heading("Please wait, we are finding your wallpaper...");
                     }
                     
-                } else {
-                    ui.heading("HELLO");
+                } else if self.click == Clicked::Display{
+                    let text = egui::RichText::new("Display Settings:")
+                        .color(egui::Color32::BLACK)
+                        .strong()
+                        .size(20.0);
+                    ui.heading(text);
+                } else if self.click == Clicked::DateAndTime {
+                    let text = egui::RichText::new("Date and Time Settings:")
+                        .color(egui::Color32::BLACK)
+                        .strong()
+                        .size(20.0);
+                    ui.heading(text);
+
+                    if let Some((num, output)) = self.for_date_and_time.ready() {
+                        if *num == 0 {
+                            // Succes
+                            let text = egui::RichText::new(output)
+                                .color(egui::Color32::BLACK)
+                                .strong()
+                                .size(15.0);
+                            ui.heading(text);
+                        } else {
+                            // Error
+                            let text = format!("Error: {}", output);
+                            let text = egui::RichText::new(text)
+                                .color(egui::Color32::RED)
+                                .strong()
+                                .size(15.0);
+                            ui.heading(text);
+                        }
+                    } else {
+                        ui.heading("Please wait, we are checking your time...");
+                    }
                 }
             });
     }
