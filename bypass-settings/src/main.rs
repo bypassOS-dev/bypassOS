@@ -61,9 +61,7 @@ impl eframe::App for MyApp {
                     .fill(egui::Color32::from_rgb(40, 40, 46))
                     .inner_margin(egui::Margin::same(8.0)))
                 .show(ctx, |ui| {
-                    ui.add_space(10.0); 
-
-                    ui.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
+                        ui.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
                         ui.scope(|ui| {
                             let visual = &mut ui.visuals_mut().widgets;
                             //=================================================================
@@ -90,7 +88,9 @@ impl eframe::App for MyApp {
                     });
                 });
             
-            egui::CentralPanel::default().show(ctx, |ui| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::central_panel(&ctx.style()).inner_margin(egui::Margin::same(16.0)))
+                .show(ctx, |ui| {
                 if self.click == Clicked::Wifi {
                     ui.vertical_centered(|ui| {
                         let text = egui::RichText::new("Wi-fi settings")
@@ -109,16 +109,18 @@ impl eframe::App for MyApp {
                                 .strong()
                                 .size(20.0);
                             ui.heading(text);
+                            egui::ScrollArea::vertical().show(ui, |ui| {
+                                for line in wifi.lines() {
+                                    let line = format!("      {}", line);
 
-                            for line in wifi.lines() {
-                                let line = format!("      {}", line);
+                                    let line = egui::RichText::new(line)
+                                        .color(egui::Color32::from_rgb(230, 230, 235))
+                                        .size(15.0);
 
-                                let line = egui::RichText::new(line)
-                                    .color(egui::Color32::from_rgb(230, 230, 235))
-                                    .size(15.0);
-
-                                ui.label(line);
-                            }
+                                    ui.label(line);
+                                }
+                            });
+                            
                             ui.separator();
                         } else {
                             let text = egui::RichText::new("[Error] (if u don't developer just restart or google this error)")
@@ -132,15 +134,14 @@ impl eframe::App for MyApp {
                             ui.heading(wifi);
                         }
                     } else {
-                        ui.vertical_centered(|ui| {
-                        let text = egui::RichText::new("List of Wi-Fi:")
+                        let text = egui::RichText::new("Checking your network…")
                             .color(egui::Color32::from_rgb(230, 230, 235))
                             .strong()
-                            .size(20.0);
-                        ui.heading(text);
+                            .size(15.0);
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label(text);
                         });
-
-                        ui.spinner();
                     }
                 } else if self.click == Clicked::Quick {
                     let text = egui::RichText::new("Quick Settings:")
@@ -163,7 +164,7 @@ impl eframe::App for MyApp {
                         ui.heading(text);
                         ui.add(
                             egui::Image::new(uri)
-                                .fit_to_exact_size(egui::vec2(320.0, 180.0))
+                                .fit_to_exact_size(egui::vec2(400.0, 250.0))
                         );
                     } else {
                         ui.spinner();
@@ -203,10 +204,14 @@ impl eframe::App for MyApp {
                         ui.spinner();
                     }
                 } else if self.click == Clicked::None {
-                    let text = egui::RichText::new("Hello! This app was created by: \n    bypassOS-dev\n Found a bug or have a feature request? Open an issue on GitHub or join our team — let's improve it together! Enjoy bypassOS!")
-                        .color(egui::Color32::from_rgb(230, 230, 235))
-                        .size(15.0);
-                    ui.heading(text);
+                    ui.add_space(20.0);
+                    ui.label(egui::RichText::new("bypassOS Settings").size(24.0).strong());
+                    ui.add_space(8.0);
+                    ui.label("Created by bypassOS-dev");
+                    ui.add_space(16.0);
+                    ui.label("Found a bug or have a feature request?");
+                    ui.hyperlink_to("Open an issue on GitHub", "https://github.com/bypassOS-dev/bypassOS/issues/new");
+                    ui.label("or join the team — let's improve it together.");
                 }
             });
     }
