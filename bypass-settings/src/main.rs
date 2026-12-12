@@ -1,4 +1,4 @@
-use eframe::egui;
+use eframe::egui::{self, Ui};
 use poll_promise::Promise;
 
 use crate::get_wallpaper::get_wallpaper;
@@ -29,6 +29,7 @@ async fn main() {
         option, 
         Box::new(|cc| {
             egui_extras::install_image_loaders(&cc.egui_ctx);
+            cc.egui_ctx.set_visuals(egui::Visuals::light()); 
             Ok(Box::new(MyApp::default()))
         }
     )).unwrap();
@@ -54,7 +55,6 @@ impl Default for MyApp {
 
 impl eframe::App for MyApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-            ctx.set_visuals(egui::Visuals::light());
             egui::SidePanel::left("left_menu")
                 .exact_width(180.0) 
                 .show(ctx, |ui| {
@@ -67,55 +67,21 @@ impl eframe::App for MyApp {
                             visual.inactive.weak_bg_fill = egui::Color32::from_rgb(70,70,70);
 
                             visual.hovered.weak_bg_fill = egui::Color32::from_rgb(80,80, 80);
-                            visual.hovered.expansion = -3.0;
+                            visual.hovered.expansion = 0.8;
 
                             visual.active.weak_bg_fill = egui::Color32::from_rgb(90, 90, 90);
-                            visual.active.expansion = -6.0;
+                            visual.active.expansion = 2.5;
+
+                            // Rounding of buttons
+                            visual.inactive.rounding = egui::Rounding::same(8.0);
+                            visual.hovered.rounding  = egui::Rounding::same(8.0);
+                            visual.active.rounding   = egui::Rounding::same(8.0);
                             //=================================================================
-                            let text = egui::RichText::new("Quick Settings")
-                                .color(egui::Color32::WHITE)
-                                .strong()
-                                .size(14.0);   
-                            let btn = egui::Button::new(text);
-                            if ui.add_sized([150.0, 40.0], btn).clicked() {
-                                self.click = Clicked::Quick
-                            }
-
-                            let text = egui::RichText::new("Display")
-                                .color(egui::Color32::WHITE)
-                                .strong()
-                                .size(14.0);   
-                            let btn = egui::Button::new(text);
-                            if ui.add_sized([150.0, 40.0], btn).clicked() {
-                                self.click = Clicked::Display
-                            }
-
-                            let text = egui::RichText::new("Wallpaper")
-                                .color(egui::Color32::WHITE)
-                                .strong()
-                                .size(16.0);   
-                            let btn = egui::Button::new(text);
-                            if ui.add_sized([150.0, 40.0], btn).clicked() {
-                                self.click = Clicked::Wallpaper;
-                            }
-
-                            let text = egui::RichText::new("Wi-fi")
-                                .color(egui::Color32::WHITE)
-                                .strong()
-                                .size(14.0);   
-                            let btn = egui::Button::new(text);
-                            if ui.add_sized([150.0, 40.0], btn).clicked() {
-                                self.click = Clicked::Wifi;
-                            }
-
-                            let text = egui::RichText::new("Date & Time")
-                                .color(egui::Color32::WHITE)
-                                .strong()
-                                .size(14.0);   
-                            let btn = egui::Button::new(text);
-                            if ui.add_sized([150.0, 40.0], btn).clicked() {
-                                self.click = Clicked::DateAndTime
-                            }
+                            self.make_button(ui, "Quick settings", 14.0, Clicked::Quick);
+                            self.make_button(ui, "Display", 14.0, Clicked::Display);
+                            self.make_button(ui, "Wallpaper", 14.0, Clicked::Wallpaper);
+                            self.make_button(ui, "Wi-fi", 14.0, Clicked::Wifi);
+                            self.make_button(ui, "Date & Time", 14.0, Clicked::DateAndTime);
                             //==================================================================
                         })
                     });
@@ -235,7 +201,31 @@ impl eframe::App for MyApp {
                     } else {
                         ui.heading("Please wait, we are checking your time...");
                     }
+                } else if self.click == Clicked::None {
+                    let text = egui::RichText::new("Hello! This app was created by: \n    bypassOS-dev\n Found a bug or have a feature request? Open an issue on GitHub or join our team — let's improve it together! Enjoy bypassOS!")
+                        .color(egui::Color32::BLACK)
+                        .size(15.0);
+                    ui.heading(text);
                 }
             });
+    }
+}
+
+impl MyApp {
+    fn make_button(&mut self, ui: &mut Ui, label: &str, size: f32, target: Clicked) {
+        let text = egui::RichText::new(label)
+            .color(egui::Color32::WHITE)
+            .strong()
+            .size(size);
+        let btn = egui::Button::new(text);
+        let btn = if self.click == target {
+            btn.fill(egui::Color32::from_rgb(100,140,220))
+        } else {
+            btn 
+        };
+        
+        if ui.add_sized([150.0, 40.0], btn).clicked() {
+            self.click = target;
+        }
     }
 }
