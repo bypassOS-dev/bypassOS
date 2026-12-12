@@ -29,7 +29,7 @@ async fn main() {
         option, 
         Box::new(|cc| {
             egui_extras::install_image_loaders(&cc.egui_ctx);
-            cc.egui_ctx.set_visuals(egui::Visuals::light()); 
+            cc.egui_ctx.set_visuals(egui::Visuals::dark()); 
             Ok(Box::new(MyApp::default()))
         }
     )).unwrap();
@@ -57,6 +57,9 @@ impl eframe::App for MyApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
             egui::SidePanel::left("left_menu")
                 .exact_width(180.0) 
+                .frame(egui::Frame::none()
+                    .fill(egui::Color32::from_rgb(40, 40, 46))
+                    .inner_margin(egui::Margin::same(8.0)))
                 .show(ctx, |ui| {
                     ui.add_space(10.0); 
 
@@ -64,12 +67,12 @@ impl eframe::App for MyApp {
                         ui.scope(|ui| {
                             let visual = &mut ui.visuals_mut().widgets;
                             //=================================================================
-                            visual.inactive.weak_bg_fill = egui::Color32::from_rgb(70,70,70);
+                            visual.inactive.weak_bg_fill = egui::Color32::from_rgb(45, 45, 52);
 
-                            visual.hovered.weak_bg_fill = egui::Color32::from_rgb(80,80, 80);
-                            visual.hovered.expansion = 0.8;
+                            visual.hovered.weak_bg_fill  = egui::Color32::from_rgb(62, 62, 72);
+                            visual.hovered.expansion = -2.0;
 
-                            visual.active.weak_bg_fill = egui::Color32::from_rgb(90, 90, 90);
+                            visual.active.weak_bg_fill   = egui::Color32::from_rgb(80, 80, 92);
                             visual.active.expansion = 2.5;
 
                             // Rounding of buttons
@@ -91,7 +94,7 @@ impl eframe::App for MyApp {
                 if self.click == Clicked::Wifi {
                     ui.vertical_centered(|ui| {
                         let text = egui::RichText::new("Wi-fi settings")
-                                .color(egui::Color32::BLACK)
+                                .color(egui::Color32::from_rgb(230, 230, 235))
                                 .strong()
                                 .size(30.0);
                         ui.heading(text);
@@ -102,7 +105,7 @@ impl eframe::App for MyApp {
                     if let Some((code, wifi)) = self.for_wifi.ready() {
                         if *code == 0 {
                             let text = egui::RichText::new("List of Wi-Fi:")
-                                .color(egui::Color32::BLACK)
+                                .color(egui::Color32::from_rgb(230, 230, 235))
                                 .strong()
                                 .size(20.0);
                             ui.heading(text);
@@ -111,10 +114,10 @@ impl eframe::App for MyApp {
                                 let line = format!("      {}", line);
 
                                 let line = egui::RichText::new(line)
-                                    .color(egui::Color32::BLACK)
+                                    .color(egui::Color32::from_rgb(230, 230, 235))
                                     .size(15.0);
 
-                                ui.heading(line);
+                                ui.label(line);
                             }
                             ui.separator();
                         } else {
@@ -131,21 +134,17 @@ impl eframe::App for MyApp {
                     } else {
                         ui.vertical_centered(|ui| {
                         let text = egui::RichText::new("List of Wi-Fi:")
-                            .color(egui::Color32::BLACK)
+                            .color(egui::Color32::from_rgb(230, 230, 235))
                             .strong()
                             .size(20.0);
                         ui.heading(text);
                         });
 
-                        ui.heading("Please wait, we are checking your network....");
-
-                        ui.add_space(150.0);
-
-                        ui.separator();
+                        ui.spinner();
                     }
                 } else if self.click == Clicked::Quick {
                     let text = egui::RichText::new("Quick Settings:")
-                        .color(egui::Color32::BLACK)
+                        .color(egui::Color32::from_rgb(230, 230, 235))
                         .strong()
                         .size(20.0);
                     ui.heading(text);
@@ -157,26 +156,28 @@ impl eframe::App for MyApp {
                         } else {
                             format!("file://{path}")
                         };
-
-                        ui.heading("Current wallpaper: ");
+                        let text = egui::RichText::new("Current wallpaper: ")
+                            .color(egui::Color32::from_rgb(230, 230, 235))
+                            .strong()
+                            .size(20.0);
+                        ui.heading(text);
                         ui.add(
                             egui::Image::new(uri)
                                 .fit_to_exact_size(egui::vec2(320.0, 180.0))
                         );
-
                     } else {
-                        ui.heading("Please wait, we are finding your wallpaper...");
+                        ui.spinner();
                     }
                     
                 } else if self.click == Clicked::Display{
                     let text = egui::RichText::new("Display Settings:")
-                        .color(egui::Color32::BLACK)
+                        .color(egui::Color32::from_rgb(230, 230, 235))
                         .strong()
                         .size(20.0);
                     ui.heading(text);
                 } else if self.click == Clicked::DateAndTime {
                     let text = egui::RichText::new("Date and Time Settings:")
-                        .color(egui::Color32::BLACK)
+                        .color(egui::Color32::from_rgb(230, 230, 235))
                         .strong()
                         .size(20.0);
                     ui.heading(text);
@@ -185,10 +186,10 @@ impl eframe::App for MyApp {
                         if *num == 0 {
                             // Succes
                             let text = egui::RichText::new(output)
-                                .color(egui::Color32::BLACK)
+                                .color(egui::Color32::from_rgb(230, 230, 235))
                                 .strong()
                                 .size(15.0);
-                            ui.heading(text);
+                            ui.label(text);
                         } else {
                             // Error
                             let text = format!("Error: {}", output);
@@ -199,11 +200,11 @@ impl eframe::App for MyApp {
                             ui.heading(text);
                         }
                     } else {
-                        ui.heading("Please wait, we are checking your time...");
+                        ui.spinner();
                     }
                 } else if self.click == Clicked::None {
                     let text = egui::RichText::new("Hello! This app was created by: \n    bypassOS-dev\n Found a bug or have a feature request? Open an issue on GitHub or join our team — let's improve it together! Enjoy bypassOS!")
-                        .color(egui::Color32::BLACK)
+                        .color(egui::Color32::from_rgb(230, 230, 235))
                         .size(15.0);
                     ui.heading(text);
                 }
@@ -219,7 +220,7 @@ impl MyApp {
             .size(size);
         let btn = egui::Button::new(text);
         let btn = if self.click == target {
-            btn.fill(egui::Color32::from_rgb(100,140,220))
+            btn.fill(egui::Color32::from_rgb(65, 85, 125))
         } else {
             btn 
         };
