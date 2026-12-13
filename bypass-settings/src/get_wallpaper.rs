@@ -69,5 +69,15 @@ pub async fn change_wallpaper(path: &str) -> (&str, Option<Output>) {
         return ("We could run 'sed' command but it ended with error: ", Some(output));
     }
 
+    let _ = Command::new("pkill").arg("-x").arg("swaybg").output().await;
+
+    let _ = Command::new("setsid")
+        .arg("swaybg")
+        .arg("-i")
+        .arg(&new_path)
+        .arg("-m")
+        .arg("fill")
+        .spawn();
+
     ("The wallpaper was successfully changed by new!", None)
 }
