@@ -151,7 +151,7 @@ impl eframe::App for MyApp {
                     ui.heading(text);
                 } else if self.click == Clicked::Wallpaper {
                     if let Some(text) = self.for_wallpaper.ready() {
-                        let path = text.trim();
+                        let path = text.trim().trim_matches('"').trim_matches('\'');
                         let uri = if path.starts_with("file://") {
                             path.to_string()
                         } else {
@@ -184,7 +184,7 @@ impl eframe::App for MyApp {
                                         let (_msg, _output) = crate::get_wallpaper::change_wallpaper(&path_str).await;
                                         get_wallpaper().await
                                     });
-                                }
+                                 }
                             }
                         });
                         
