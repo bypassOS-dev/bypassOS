@@ -22,7 +22,7 @@ pub async fn get_wallpaper() -> String {
 use tokio::process::Command;
 
 // sudo chmod 777 /usr/share/backgrounds
-pub async fn _change_wallpaper(path: &str) -> (&str, Option<Output>) {
+pub async fn change_wallpaper(path: &str) -> (&str, Option<Output>) {
     let Ok(meta) = tokio::fs::metadata(path).await else {
         return ("Failed to read file metadata", None);
     };

@@ -9,3 +9,4 @@ egui_extras = { version = "0.30", features = ["all_loaders"] }
 image = { version = "0.25", features = ["png", "jpeg"] }
 tokio = { version = "1", features = ["full"] }  
 poll-promise = { version = "0.3", features = ["tokio"] }
+rfd = "0.14"

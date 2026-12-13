@@ -174,7 +174,17 @@ impl eframe::App for MyApp {
                                 .size(14.0);
                             let btn = egui::Button::new(text);
                             if ui.add_sized([150.0, 40.0], btn).clicked() {
-                                
+                                if let Some(path) = rfd::FileDialog::new()
+                                    .add_filter("Images", &["png", "jpg", "jpeg", "webp"])
+                                    .pick_file() 
+                                {
+                                    let path_str = path.to_string_lossy().to_string();
+                                    
+                                    self.for_wallpaper = Promise::spawn_async(async move {
+                                        let (_msg, _output) = crate::get_wallpaper::change_wallpaper(&path_str).await;
+                                        get_wallpaper().await
+                                    });
+                                }
                             }
                         });
                         
