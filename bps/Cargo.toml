@@ -5,3 +5,4 @@ edition = "2024"
 
 [dependencies]
 ureq = "2.9"
+rfd = "0.14"

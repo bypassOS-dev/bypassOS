@@ -162,12 +162,28 @@ impl eframe::App for MyApp {
                             .strong()
                             .size(20.0);
                         ui.heading(text);
-                        ui.add(
-                            egui::Image::new(uri)
-                                .fit_to_exact_size(egui::vec2(400.0, 250.0))
-                        );
+                        ui.horizontal(|ui| {
+                            ui.add(
+                                egui::Image::new(uri)
+                                    .fit_to_exact_size(egui::vec2(400.0, 250.0))
+                            );
+                            ui.add_space(20.0);
+                            let text = egui::RichText::new("Change wallpaper")
+                                .color(egui::Color32::WHITE)
+                                .strong()
+                                .size(14.0);
+                            let btn = egui::Button::new(text);
+                            if ui.add_sized([150.0, 40.0], btn).clicked() {
+                                
+                            }
+                        });
+                        
+
                     } else {
-                        ui.spinner();
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label("Checking your wallpaper...");
+                        });
                     }
                     
                 } else if self.click == Clicked::Display{
@@ -201,7 +217,10 @@ impl eframe::App for MyApp {
                             ui.heading(text);
                         }
                     } else {
-                        ui.spinner();
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label("Checking your date and time...");
+                        });
                     }
                 } else if self.click == Clicked::None {
                     ui.add_space(20.0);
