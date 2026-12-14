@@ -37,6 +37,7 @@ async fn main() {
 
 struct MyApp {
     click: Clicked,
+    brightness: f32,
     for_wifi: Promise<(i32, String)>,
     for_wallpaper: Promise<String>,
     for_date_and_time: Promise<(i32, String)>
@@ -46,6 +47,7 @@ impl Default for MyApp {
     fn default() -> Self {
         Self {
             click: Clicked::None,
+            brightness: 100.0,
             for_wifi: Promise::spawn_async(wifi_list::wifi()),
             for_wallpaper: Promise::spawn_async(get_wallpaper()),
             for_date_and_time: Promise::spawn_async(crate::find_out_the_time::find_out_the_time())
@@ -149,6 +151,21 @@ impl eframe::App for MyApp {
                         .strong()
                         .size(20.0);
                     ui.heading(text);
+
+                    let slider = ui.add(
+                        egui::Slider::new(&mut self.brightness, 0.0..=100.0)
+                            .integer()
+                    );
+
+                    if slider.drag_stopped() || slider.lost_focus() {
+                        let val = self.brightness as u32;
+                        let _ = tokio::spawn(async move {
+                            let _ = tokio::process::Command::new("brightnessctl")
+                                .args(["set", &format!("{}%", val)])
+                                .status()
+                                .await;
+                        });
+                    }
                 } else if self.click == Clicked::Wallpaper {
                     if let Some(text) = self.for_wallpaper.ready() {
                         let path = text.trim().trim_matches('"').trim_matches('\'');
