@@ -10,3 +10,4 @@ image = { version = "0.25", features = ["png", "jpeg"] }
 tokio = { version = "1", features = ["full"] }  
 poll-promise = { version = "0.3", features = ["tokio"] }
 rfd = { version = "0.14", default-features = false, features = ["gtk3"] }
+chrono = "0.4"

@@ -4,8 +4,6 @@ use poll_promise::Promise;
 use crate::get_wallpaper::get_wallpaper;
 mod wifi_list;
 mod get_wallpaper;
-mod find_out_the_time;
-
 
 #[derive(PartialEq)]
 enum Clicked {
@@ -37,20 +35,20 @@ async fn main() {
 
 struct MyApp {
     click: Clicked,
+    use_24h: bool,
     brightness: f32,
     for_wifi: Promise<(i32, String)>,
     for_wallpaper: Promise<String>,
-    for_date_and_time: Promise<(i32, String)>
 }
 
 impl Default for MyApp {
     fn default() -> Self {
         Self {
             click: Clicked::None,
+            use_24h: false,
             brightness: 100.0,
             for_wifi: Promise::spawn_async(wifi_list::wifi()),
-            for_wallpaper: Promise::spawn_async(get_wallpaper()),
-            for_date_and_time: Promise::spawn_async(crate::find_out_the_time::find_out_the_time())
+            for_wallpaper: Promise::spawn_async(get_wallpaper())
         }
     }
 }
@@ -151,7 +149,16 @@ impl eframe::App for MyApp {
                         .strong()
                         .size(20.0);
                     ui.heading(text);
+                    ui.add_space(20.0);
 
+                    ui.separator();
+
+                    let text = egui::RichText::new("Change the brightness:")
+                        .color(egui::Color32::from_rgb(230, 230, 235))
+                        .strong()
+                        .size(15.0);
+                    ui.label(text);
+                    
                     let slider = ui.add(
                         egui::Slider::new(&mut self.brightness, 0.0..=100.0)
                             .integer()
@@ -220,35 +227,36 @@ impl eframe::App for MyApp {
                         .size(20.0);
                     ui.heading(text);
                 } else if self.click == Clicked::DateAndTime {
-                    let text = egui::RichText::new("Date and Time Settings:")
+                    let text = egui::RichText::new("Date & Time Settings:")
                         .color(egui::Color32::from_rgb(230, 230, 235))
                         .strong()
                         .size(20.0);
                     ui.heading(text);
 
-                    if let Some((num, output)) = self.for_date_and_time.ready() {
-                        if *num == 0 {
-                            // Succes
-                            let text = egui::RichText::new(output)
-                                .color(egui::Color32::from_rgb(230, 230, 235))
-                                .strong()
-                                .size(15.0);
-                            ui.label(text);
-                        } else {
-                            // Error
-                            let text = format!("Error: {}", output);
-                            let text = egui::RichText::new(text)
-                                .color(egui::Color32::RED)
-                                .strong()
-                                .size(15.0);
-                            ui.heading(text);
-                        }
+                    let now = chrono::Local::now();
+
+                    let time_str = if self.use_24h {
+                        now.format("%H:%M:%S").to_string()
                     } else {
-                        ui.horizontal(|ui| {
-                            ui.spinner();
-                            ui.label("Checking your date and time...");
-                        });
-                    }
+                        now.format("%I:%M:%S %p").to_string()
+                    };
+                    let date_str = now.format("%A, %d %B %Y").to_string();
+
+                    ui.label(egui::RichText::new(time_str)
+                        .size(48.0).strong()
+                        .color(egui::Color32::from_rgb(230, 230, 235)));
+                    ui.label(egui::RichText::new(date_str)
+                        .size(16.0)
+                        .color(egui::Color32::from_rgb(180, 180, 190)));
+
+                    let millis_to_next = 1000 - (now.timestamp_subsec_millis() as u64);
+                    ctx.request_repaint_after(std::time::Duration::from_millis(millis_to_next));
+
+                    ui.add_space(16.0);
+                    ui.checkbox(&mut self.use_24h, "24-hour format");
+                    ui.add_space(24.0);
+                    ui.separator();
+                    ui.add_space(8.0);
                 } else if self.click == Clicked::None {
                     ui.add_space(20.0);
                     ui.label(egui::RichText::new("bypassOS Settings").size(24.0).strong());
