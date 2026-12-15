@@ -18,7 +18,8 @@ enum Clicked {
 async fn main() {
     let option = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1000.0, 700.0]),
+            .with_inner_size([1000.0, 700.0])
+            .with_app_id("Settings"),
         ..Default::default()
     };
 
