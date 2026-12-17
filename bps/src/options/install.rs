@@ -33,6 +33,22 @@ pub fn install_package(args: Vec<String>) {
             let Some(version) = data_about_util.get(0) else {
                 error_output("Data was damaget and we couldn't get information about package");
             };
+
+            // ======================= DEPENDS ===========================
+            let Some(depends) = data_about_util.get(2) else {
+                error_output("Data was damaged and we couldn't get information about package");
+            };
+
+            if !depends.is_empty() {
+                let _utilities: Vec<&str> = depends
+                    .split(",")
+                    .map(|s| s.trim())
+                    .filter(|&s| !s.is_empty()) // Better check it 2 times
+                    .collect();
+
+
+            }
+            // ===========================================================
                                 
             let path = std::path::Path::new("/var/lib/bps/installed_utility.txt");
             if !path.exists() {
@@ -128,7 +144,7 @@ pub fn install_package(args: Vec<String>) {
                                 let _ = std::fs::remove_file("/for_remove.txt");
 
                             } else {
-                                println!("[WARNING] We couldn't find the file responsible for deletion utilits file. Utility will work but we'll can't romove it.")
+                                println!("[WARNING] We couldn't find the file responsible for deletion utilits file. Utility will work but we'll can't remove it.")
                             };
 
                             println!("[OK] Package {} successfully installed!", second_args);
