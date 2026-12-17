@@ -1,5 +1,4 @@
 use std::fs;
-use std::fs::File;
 use std::io;
 
 pub fn repleace_str(path: &str, need_num: i32, need_str: &str) -> io::Result<()>{
@@ -78,34 +77,39 @@ pub fn main_logic(
                 println!("[INFO] Update file '/var/lib/bps/name_utility_for_remove'...");
                 let finish_writing = format!("\n----------{}----------", second_args);
 
-                let bad_paths = [
-                    "/", "/bin", "/boot", "/dev", "/etc", "/home", 
-                    "/lib", "/lib64", "/opt", "/proc", "/root", 
-                    "/sbin", "/sys", "/tmp", "/usr", "/var"
-                ];
-
                 let mut out_file = std::fs::OpenOptions::new()
                     .create(true)
                     .append(true)
                     .open("/var/lib/bps/name_utility_for_remove")
                     .unwrap();
 
-                let raw_list = String::from_utf8_lossy(&list_output.stdout);
+                let mut need_delete: bool = true;
+                if let Err(err) = writeln!(out_file, "{}", finish_writing) {
+                    need_delete = false;
+                    println!("[WARNING] We couldn't write information about package in data base so you won't remove it later! \nError: {err}")
+                };
 
-                for line in raw_list.lines() {
-                    if line.ends_with('/') {
-                        continue;
+                if need_delete {
+                    let raw_list = String::from_utf8_lossy(&list_output.stdout);
+
+                    for line in raw_list.lines() {
+                        if line.ends_with('/') {
+                            continue;
+                        }
+
+                        let clean = line.strip_prefix('.').unwrap_or(line);
+                        let full_path = if clean.starts_with('/') {
+                            clean.to_string()
+                        } else {
+                            format!("/{}", clean)
+                        };
+
+                        if let Err(err) = writeln!(out_file, "{}", full_path) {
+                            println!("[WARNING] We couldn't write information about package in data base so you won't remove it later! \nError: {err}")
+                        };
                     }
-
-                    let clean = line.strip_prefix('.').unwrap_or(line);
-                    let full_path = if clean.starts_with('/') {
-                        clean.to_string()
-                    } else {
-                        format!("/{}", clean)
-                    };
-
-                    writeln!(out_file, "{}", full_path).unwrap();
                 }
+                
 
                 println!("[OK] Package {} successfully installed!", second_args);
                 if let Some(path) = path.to_str() {
