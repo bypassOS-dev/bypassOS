@@ -40,7 +40,7 @@ pub fn install_package(args: Vec<String>) {
             };
 
             if !depends.is_empty() {
-                let _utilities: Vec<&str> = depends
+                let utilities: Vec<&str> = depends
                     .split(",")
                     .map(|s| s.trim())
                     .filter(|&s| !s.is_empty()) // Better check it 2 times
