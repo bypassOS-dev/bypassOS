@@ -4,34 +4,53 @@ set -euo pipefail
 mkdir -p ~/build
 cd ~/build
 
+# ============ Lookinf for all downloaded archives ===============
 archives=$(find ~/Downloads -maxdepth 1 -type f -name "*.tar.gz")
 
-num=1
+# ============== Main loop ===============
 for archiv in $archives; do
+    # ==== Cleaning up working directory =====
+    rm -rf ~/build/tmp_extract ~/build/new_dir
     mkdir -p ~/build/tmp_extract
-    mkdir -p ~/build/"new_dir${num}"/usr/local/bin
+    mkdir -p ~/build/new_dir/usr/local/bin
 
+    # ======= Extracting archive to workind directory =======
     tar -xf "$archiv" -C ~/build/tmp_extract
-    rm -f "$archiv"
 
+    # ======= Sorting all files inside working directory ========
     find ~/build/tmp_extract -type f -print0 | while IFS= read -r -d '' f; do
+        # ======= checking: is file EXECUTABLE? (binary) ==========
+        # btw: ELF - Executable and Linkable Format 
         if file -b "$f" | grep -q "^ELF .* executable\|^ELF .* pie executable"; then
+            # ======= if file is binary - give permission to executable =======
             chmod +x "$f"
-            cp "$f" ~/build/"new_dir${num}"/usr/local/bin
+            # ======= Copy binary to future archive =======
+            cp "$f" ~/build/new_dir/usr/local/bin/
         fi
     done
 
-    if [ -z "$(ls -A ~/build/"new_dir${num}"/usr/local/bin)" ]; then
-        echo "[SKIP] $archiv DOESN'T HAVE AN ARCHIVE - remove this file <3"
-        rm -rf ~/build/tmp_extract ~/build/"new_dir${num}"
+    # ====== Was added a binary??? ======
+    if [ -z "$(ls -A ~/build/new_dir/usr/local/bin)" ]; then
+        # If archve without binary - remove it! It's trash!
+        echo "[SKIP] $archiv DOESN'T HAVE AN ELF - remove this file <3"
+        rm -rf ~/build/tmp_extract ~/build/new_dir "$archiv"
         continue
     fi
 
+    # ===== Geting binary name =====
     pkg_name=$(ls ~/build/new_dir/usr/local/bin | head -n 1)
 
+    # ====== Compress it with right structure =======
     tar -czf "${pkg_name}-pkg.tar.gz" -C ~/build/new_dir .
-    echo "[OK] Created ${pkg_name}-pkg.tar.gz"
+    echo "[OK] Created ${pkg_name}-pkg.tar.gz | sha256: $(sha256sum "${pkg_name}-pkg.tar.gz" | awk '{print $1}')"
     
-    rm -rf ~/build/tmp_extract ~/build/"new_dir${num}"
-    ((num++))
+    # ====== Remove downloaded archive =======
+    rm -rf "$archiv"
+done
+
+echo "=============== CHECKING BLOCK ======================"
+for archiv in $archives; do
+    echo ""
+    echo "                     $f "
+    tar -tzf "$f"
 done
