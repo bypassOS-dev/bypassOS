@@ -21,8 +21,17 @@ for archiv in $archives; do
         fi
     done
 
-    tar -czf "new_pkg${num}.tar.gz" -C ~/build/"new_dir${num}" .
-    rm -rf ~/build/tmp_extract ~/build/"new_dir${num}"
+    if [ -z "$(ls -A ~/build/"new_dir${num}"/usr/local/bin)" ]; then
+        echo "[SKIP] $archiv DOESN'T HAVE AN ARCHIVE - remove this file <3"
+        rm -rf ~/build/tmp_extract ~/build/"new_dir${num}"
+        continue
+    fi
 
+    pkg_name=$(ls ~/build/new_dir/usr/local/bin | head -n 1)
+
+    tar -czf "${pkg_name}-pkg.tar.gz" -C ~/build/new_dir .
+    echo "[OK] Created ${pkg_name}-pkg.tar.gz"
+    
+    rm -rf ~/build/tmp_extract ~/build/"new_dir${num}"
     ((num++))
 done
