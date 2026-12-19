@@ -36,3 +36,19 @@ pub async fn get_settings() -> Option<(Option<bool>, Option<bool>)> {
     
     Some((mac_addres, browser))
 }
+
+
+pub async fn change_file(was_in_file: bool, word: &str) {
+    let path = "/var/bypassos-settings/variables_data.txt";
+
+    let old_line = format!("{word} == {was_in_file}");
+    let new_line = format!("{word} == {}", !was_in_file);
+    let pattern = format!("s|{}|{}|", old_line, new_line);
+
+    let _ = tokio::process::Command::new("sed")
+        .arg("-i")
+        .arg(pattern)
+        .arg(path)
+        .status()
+        .await;
+}

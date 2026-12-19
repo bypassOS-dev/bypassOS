@@ -311,7 +311,14 @@ impl eframe::App for MyApp {
                                 .color(egui::Color32::WHITE)
                                 .strong()
                                 .size(14.0);
-                            ui.checkbox(mac, text);
+                            
+                            let old_state = *mac;
+
+                            if ui.checkbox(mac, text).changed() {
+                                tokio::spawn(async move {
+                                    crate::get_privacy_setting::change_file(old_state, "mac_addres").await;
+                                });
+                            }
                         }
 
                         if let Some(browser) = &mut self.browser {
@@ -319,10 +326,14 @@ impl eframe::App for MyApp {
                                 .color(egui::Color32::WHITE)
                                 .strong()
                                 .size(14.0);
-                            ui.checkbox(browser, text);
+                            let old_state = *browser;
+
+                            if ui.checkbox(browser, text).changed() {
+                                tokio::spawn(async move {
+                                    crate::get_privacy_setting::change_file(old_state, "browser").await;
+                                });
+                            }
                         }
-
-
                     });
                 }
             });
