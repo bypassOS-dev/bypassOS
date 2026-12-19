@@ -66,7 +66,8 @@ struct MyApp {
     for_wifi: Promise<(i32, String)>,
     for_wallpaper: Promise<String>,
     mac: Option<bool>, 
-    browser: Option<bool>
+    browser: Option<bool>, 
+    is_privacy_changed: i32
 }
 
 impl MyApp {
@@ -77,7 +78,8 @@ impl MyApp {
             brightness: 100.0,
             for_wifi: Promise::spawn_async(wifi_list::wifi()),
             for_wallpaper: Promise::spawn_async(get_wallpaper()),
-            mac: mac1, browser: browser1
+            mac: mac1, browser: browser1,
+            is_privacy_changed: 0
         }
     }
 }
@@ -315,6 +317,7 @@ impl eframe::App for MyApp {
                             let old_state = *mac;
 
                             if ui.checkbox(mac, text).changed() {
+                                self.is_privacy_changed += 1;
                                 tokio::spawn(async move {
                                     crate::get_privacy_setting::change_file(old_state, "mac_addres").await;
                                 });
@@ -329,10 +332,37 @@ impl eframe::App for MyApp {
                             let old_state = *browser;
 
                             if ui.checkbox(browser, text).changed() {
+                                self.is_privacy_changed += 1;
                                 tokio::spawn(async move {
                                     crate::get_privacy_setting::change_file(old_state, "browser").await;
                                 });
                             }
+                        }
+
+
+                        if self.is_privacy_changed != 0 {
+                            ui.add_space(16.0);
+
+                            ui.horizontal(|ui| {
+                                ui.add_space(650.0);
+
+                                let text = egui::RichText::new("Save")
+                                    .color(egui::Color32::WHITE)
+                                    .strong()
+                                    .size(14.0);
+
+                                let btn = egui::Button::new(text)
+                                    .fill(egui::Color32::from_rgb(65, 85, 125))
+                                    .rounding(egui::Rounding::same(8.0));
+
+                                if ui.add_sized([120.0, 36.0], btn).clicked() {
+                                    self.is_privacy_changed = 0;
+                                }
+                            });
+                            ui.separator();
+                        } else {
+                            ui.add_space(55.0);
+                            ui.separator();
                         }
                     });
                 }
