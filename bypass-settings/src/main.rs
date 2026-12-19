@@ -21,6 +21,26 @@ enum Clicked {
 async fn main() {
     let for_privacy_block = crate::get_privacy_setting::get_settings().await;
 
+    let mac: Option<bool>;
+    let browser: Option<bool>;
+
+    if let Some((mac_opt, browser_opt)) = for_privacy_block {
+        if let Some(mac_real) = mac_opt {
+            mac = Some(mac_real);
+        } else {
+            mac = None;
+        }
+
+        if let Some(browser_real) = browser_opt {
+            browser = Some(browser_real);
+        } else {
+            browser = None;
+        }
+    } else {
+        mac = None;
+        browser = None;
+    }
+
     let option = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1000.0, 700.0])
@@ -34,7 +54,7 @@ async fn main() {
         Box::new(|cc| {
             egui_extras::install_image_loaders(&cc.egui_ctx);
             cc.egui_ctx.set_visuals(egui::Visuals::dark()); 
-            Ok(Box::new(MyApp::new(for_privacy_block)))
+            Ok(Box::new(MyApp::new(mac, browser)))
         }
     )).unwrap();
 }
@@ -45,18 +65,19 @@ struct MyApp {
     brightness: f32,
     for_wifi: Promise<(i32, String)>,
     for_wallpaper: Promise<String>,
-    for_privacy: Option<(Option<bool>, Option<bool>)>
+    mac: Option<bool>, 
+    browser: Option<bool>
 }
 
 impl MyApp {
-    fn new(for_privacy_block: Option<(Option<bool>, Option<bool>)>) -> Self {
+    fn new(mac1: Option<bool>, browser1: Option<bool>) -> Self {
         Self {
             click: Clicked::None,
             use_24h: false,
             brightness: 100.0,
             for_wifi: Promise::spawn_async(wifi_list::wifi()),
             for_wallpaper: Promise::spawn_async(get_wallpaper()),
-            for_privacy: for_privacy_block,
+            mac: mac1, browser: browser1
         }
     }
 }
@@ -283,9 +304,24 @@ impl eframe::App for MyApp {
                                 .size(20.0);
                         ui.heading(text);
 
-                        ui.separator()
+                        ui.separator();
 
-                        
+                        if let Some(mac) = &mut self.mac {
+                            let text = egui::RichText::new("clear MAC-addres")
+                                .color(egui::Color32::WHITE)
+                                .strong()
+                                .size(14.0);
+                            ui.checkbox(mac, text);
+                        }
+
+                        if let Some(browser) = &mut self.browser {
+                            let text = egui::RichText::new("clear browser's data")
+                                .color(egui::Color32::WHITE)
+                                .strong()
+                                .size(14.0);
+                            ui.checkbox(browser, text);
+                        }
+
 
                     });
                 }
