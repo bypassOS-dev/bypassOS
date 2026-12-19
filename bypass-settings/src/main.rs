@@ -4,6 +4,7 @@ use poll_promise::Promise;
 use crate::get_wallpaper::get_wallpaper;
 mod wifi_list;
 mod get_wallpaper;
+mod get_privacy_setting;
 
 #[derive(PartialEq)]
 enum Clicked {
@@ -13,9 +14,13 @@ enum Clicked {
     None, 
     Display,
     DateAndTime,
+    Privacy,
 }
+
 #[tokio::main]
 async fn main() {
+    let for_privacy_block = crate::get_privacy_setting::get_settings().await;
+
     let option = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1000.0, 700.0])
@@ -29,7 +34,7 @@ async fn main() {
         Box::new(|cc| {
             egui_extras::install_image_loaders(&cc.egui_ctx);
             cc.egui_ctx.set_visuals(egui::Visuals::dark()); 
-            Ok(Box::new(MyApp::default()))
+            Ok(Box::new(MyApp::new(for_privacy_block)))
         }
     )).unwrap();
 }
@@ -40,16 +45,18 @@ struct MyApp {
     brightness: f32,
     for_wifi: Promise<(i32, String)>,
     for_wallpaper: Promise<String>,
+    for_privacy: Option<(Option<bool>, Option<bool>)>
 }
 
-impl Default for MyApp {
-    fn default() -> Self {
+impl MyApp {
+    fn new(for_privacy_block: Option<(Option<bool>, Option<bool>)>) -> Self {
         Self {
             click: Clicked::None,
             use_24h: false,
             brightness: 100.0,
             for_wifi: Promise::spawn_async(wifi_list::wifi()),
-            for_wallpaper: Promise::spawn_async(get_wallpaper())
+            for_wallpaper: Promise::spawn_async(get_wallpaper()),
+            for_privacy: for_privacy_block,
         }
     }
 }
@@ -84,6 +91,7 @@ impl eframe::App for MyApp {
                             self.make_button(ui, "Wallpaper", 14.0, Clicked::Wallpaper);
                             self.make_button(ui, "Wi-fi", 14.0, Clicked::Wifi);
                             self.make_button(ui, "Date & Time", 14.0, Clicked::DateAndTime);
+                            self.make_button(ui, "Privacy", 14.0, Clicked::Privacy);
                             //==================================================================
                         })
                     });
@@ -267,6 +275,19 @@ impl eframe::App for MyApp {
                     ui.label("Found a bug or have a feature request?");
                     ui.hyperlink_to("Open an issue on GitHub", "https://github.com/bypassOS-dev/bypassOS/issues/new");
                     ui.label("or join the team — let's improve it together.");
+                } else if self.click == Clicked::Privacy {
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        let text = egui::RichText::new("Privacy block")
+                                .color(egui::Color32::WHITE)
+                                .strong()
+                                .size(20.0);
+                        ui.heading(text);
+
+                        ui.separator()
+
+                        
+
+                    });
                 }
             });
     }
