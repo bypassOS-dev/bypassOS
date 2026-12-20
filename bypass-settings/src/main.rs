@@ -5,6 +5,7 @@ use crate::get_wallpaper::get_wallpaper;
 mod wifi_list;
 mod get_wallpaper;
 mod get_privacy_setting;
+mod wl_copy_paste;
 
 #[derive(PartialEq)]
 enum Clicked {
@@ -15,6 +16,7 @@ enum Clicked {
     Display,
     DateAndTime,
     Privacy,
+    Info
 }
 
 #[tokio::main]
@@ -67,7 +69,9 @@ struct MyApp {
     for_wallpaper: Promise<String>,
     mac: Option<bool>, 
     browser: Option<bool>, 
-    is_privacy_changed: i32
+    is_privacy_changed: i32,
+    for_info: Promise<Option<String>>,
+    for_info_bool: Option<bool>
 }
 
 impl MyApp {
@@ -79,7 +83,9 @@ impl MyApp {
             for_wifi: Promise::spawn_async(wifi_list::wifi()),
             for_wallpaper: Promise::spawn_async(get_wallpaper()),
             mac: mac1, browser: browser1,
-            is_privacy_changed: 0
+            is_privacy_changed: 0,
+            for_info: Promise::spawn_async(crate::wl_copy_paste::copy_to_clipboard()),
+            for_info_bool: None
         }
     }
 }
@@ -115,6 +121,7 @@ impl eframe::App for MyApp {
                             self.make_button(ui, "Wi-fi", 14.0, Clicked::Wifi);
                             self.make_button(ui, "Date & Time", 14.0, Clicked::DateAndTime);
                             self.make_button(ui, "Privacy", 14.0, Clicked::Privacy);
+                            self.make_button(ui, "System Info", 14.0, Clicked::Info);
                             //==================================================================
                         })
                     });
@@ -365,6 +372,61 @@ impl eframe::App for MyApp {
                             ui.separator();
                         }
                     });
+                } else if self.click == Clicked::Info {
+                    ui.add_space(20.0);
+                    ui.label(egui::RichText::new("bypassOS Info").size(24.0).strong());
+                    ui.add_space(8.0);
+                    ui.label("Short and anonymous system information: ");
+                    ui.add_space(16.0);
+
+                                        
+                    let text = egui::RichText::new("Copy")
+                        .color(egui::Color32::WHITE)
+                        .strong()
+                        .size(14.0);
+
+                    let btn = egui::Button::new(text)
+                        .fill(egui::Color32::from_rgb(65, 85, 125))
+                        .rounding(egui::Rounding::same(8.0));
+
+                    
+                    if ui.add_sized([120.0, 36.0], btn).clicked() {
+                        if let Some(info) = self.for_info.ready() {
+                            if let Some(_) = info {
+                                self.for_info_bool = Some(true);
+                            } else {
+                                self.for_info_bool = Some(false);
+                            }
+                        } else {
+                            ui.spinner();
+                        }
+                    }
+
+                    if self.for_info_bool == Some(true) {
+                        ui.add_space(5.0);
+
+                        ui.horizontal(|ui| {
+                            ui.add_space(40.0);
+
+                            let text = egui::RichText::new("Success!")
+                                .color(egui::Color32::from_rgb(75, 181, 67))
+                                .strong()
+                                .size(20.0);
+                            ui.label(text);
+                        });
+                    } else if self.for_info_bool == Some(false) {
+                        ui.add_space(5.0);
+
+                        ui.horizontal(|ui| {
+                            ui.add_space(40.0);
+
+                            let text = egui::RichText::new("Error!")
+                                .color(egui::Color32::from_rgb(211, 47, 47))
+                                .strong()
+                                .size(20.0);
+                            ui.label(text);
+                        });
+                    }
                 }
             });
     }

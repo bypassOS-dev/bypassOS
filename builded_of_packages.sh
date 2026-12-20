@@ -51,6 +51,6 @@ done
 echo "=============== CHECKING BLOCK ======================"
 for archiv in $archives; do
     echo ""
-    echo "                     $f "
-    tar -tzf "$f"
+    echo "                     $archiv "
+    tar -tzf "$archiv"
 done
