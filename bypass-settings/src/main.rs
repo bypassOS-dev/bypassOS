@@ -206,10 +206,23 @@ impl eframe::App for MyApp {
                     if slider.drag_stopped() || slider.lost_focus() {
                         let val = self.brightness as u32;
                         let _ = tokio::spawn(async move {
-                            let _ = tokio::process::Command::new("brightnessctl")
-                                .args(["set", &format!("{}%", val)])
-                                .status()
-                                .await;
+                            let has_brigthness = if let Ok(mut dir) = tokio::fs::read_dir("/sys/class/backlight").await {
+                                dir.next_entry().await.ok().flatten().is_some()
+                            } else {
+                                false
+                            };
+
+                            if has_brigthness {
+                                let _ = tokio::process::Command::new("brightnessctl")
+                                    .args(["-c", "backlight", "set", &format!("{}%", val)])
+                                    .status()
+                                    .await;
+                            } else  {
+                                let _ = tokio::process::Command::new("ddcutil")
+                                    .args(["setvcp", "10", &val.to_string()])
+                                    .status()
+                                    .await;
+                            }
                         });
                     }
                 } else if self.click == Clicked::Wallpaper {
