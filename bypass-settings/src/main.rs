@@ -21,8 +21,8 @@ enum Clicked {
 
 #[tokio::main]
 async fn main() {
+    // ============== For privacy ==================
     let for_privacy_block = crate::get_privacy_setting::get_settings().await;
-
     let mac: Option<bool>;
     let browser: Option<bool>;
 
@@ -43,6 +43,18 @@ async fn main() {
         browser = None;
     }
 
+    // ================ For brightness =================
+    let path = "/var/bypassos-settings/brigthness_val.txt";
+
+    let val: f32 = match std::fs::read_to_string(path) {
+        Ok(brightness) => brightness.trim().parse::<f32>().unwrap_or(100.0),
+        Err(e) => {
+            eprintln!("Error in block 'brightness'\nError text:\n{e}");
+            100.0
+        }
+    };
+
+    // =============== Main =================
     let option = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1000.0, 700.0])
@@ -56,7 +68,7 @@ async fn main() {
         Box::new(|cc| {
             egui_extras::install_image_loaders(&cc.egui_ctx);
             cc.egui_ctx.set_visuals(egui::Visuals::dark()); 
-            Ok(Box::new(MyApp::new(mac, browser)))
+            Ok(Box::new(MyApp::new(mac, browser, val)))
         }
     )).unwrap();
 }
@@ -75,11 +87,11 @@ struct MyApp {
 }
 
 impl MyApp {
-    fn new(mac1: Option<bool>, browser1: Option<bool>) -> Self {
+    fn new(mac1: Option<bool>, browser1: Option<bool>, val: f32) -> Self {
         Self {
             click: Clicked::None,
             use_24h: false,
-            brightness: 100.0,
+            brightness: val,
             for_wifi: Promise::spawn_async(wifi_list::wifi()),
             for_wallpaper: Promise::spawn_async(get_wallpaper()),
             mac: mac1, browser: browser1,
@@ -205,6 +217,13 @@ impl eframe::App for MyApp {
 
                     if slider.drag_stopped() || slider.lost_focus() {
                         let val = self.brightness as u32;
+
+                        // ======== Write to file ========
+                        let path = "/var/bypassos-settings/brigthness_val.txt";
+                        let correct_for_writing = format!("{val}.0");
+                        let _ = std::fs::write(path, correct_for_writing.to_string());
+                        // ===============================
+
                         let _ = tokio::spawn(async move {
                             let has_brigthness = if let Ok(mut dir) = tokio::fs::read_dir("/sys/class/backlight").await {
                                 dir.next_entry().await.ok().flatten().is_some()
