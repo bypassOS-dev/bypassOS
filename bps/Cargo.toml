@@ -5,4 +5,10 @@ edition = "2024"
 
 [dependencies]
 ureq = "2.9"
-rfd = "0.14"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

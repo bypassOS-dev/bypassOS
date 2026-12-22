@@ -4,10 +4,17 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-eframe = "0.30"
-egui_extras = { version = "0.30", features = ["all_loaders"] }
-image = { version = "0.25", features = ["png", "jpeg"] }
-tokio = { version = "1", features = ["full"] }  
+eframe = { version = "0.30", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+egui_extras = { version = "0.30", features = ["image"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "fs", "sync", "time"] }
 poll-promise = { version = "0.3", features = ["tokio"] }
 rfd = { version = "0.14", default-features = false, features = ["gtk3"] }
-chrono = "0.4"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
