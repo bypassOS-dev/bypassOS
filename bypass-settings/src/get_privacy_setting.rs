@@ -68,6 +68,7 @@ pub async fn _write_in_script() -> String{
     let mut browser_data: Option<bool> = None;
 
     let mut errors_mac: Vec<String> = Vec::new();
+    let mut browsers_errors: Vec<String> = Vec::new();
     // ========= Loop ==========
     for line in file_to_string.lines() {
         if line.trim().starts_with("mac_addres == ") {
@@ -165,9 +166,39 @@ ethernet.cloned-mac-address=random
     // ======== Clear browser's data ========
     if let Some(res) = browser_data {
         if res {
+            // ====== Stop firefox's process =======
+            let bash_output = tokio::process::Command::new("pkill")
+                .args(["-9", "-f", "firefox"])
+                .status()
+                .await;
 
-        } else {
-            
+            if let Ok(status) = bash_output {
+                if !status.success() {
+                    let errors_output = format!("Bash command fail. Error output: {status}");
+                    browsers_errors.push(errors_output);
+                }
+            } 
+            if let Err(err) = bash_output {
+                let errors_output = format!("Bash command fail. Error output: {err}");
+                browsers_errors.push(errors_output);
+            }
+
+            // ====== Get home directory and remove firefox's data ======
+            if let Ok(home) = std::env::var("HOME") {
+                let browser_paths = [
+                    format!("{home}/.mozilla"),
+                    format!("{home}/.cache/mozilla"),
+                    format!("{home}/.config/mozilla"),
+                ];
+
+                for path in browser_paths {
+                    if std::path::Path::new(&path).exists() {
+                        if let Err(err) = tokio::fs::remove_dir_all(&path).await {
+                            browsers_errors.push(format!("Failed to delete {path}: {err}"));
+                        }
+                    }
+                }
+            }
         }
     }
 
