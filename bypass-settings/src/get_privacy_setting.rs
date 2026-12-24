@@ -56,11 +56,17 @@ pub async fn change_file(was_in_file: bool, word: &str) {
 
 
 
-
-pub async fn _write_in_script() -> String{
+// Err(()) = fatal error (failed to read config); non-fatal step errors are pushed to vector_of_errors
+pub async fn clear(vector_of_errors: &mut Vec<Vec<String>>) -> Result<(), ()>{
     let file_to_string = match tokio::fs::read_to_string(PATH).await {
         Ok(res) => res,
-        Err(err) => return err.to_string()
+        Err(err) => {
+            let mut error = Vec::new();
+            let err = format!("Error: {err}");
+            error.push(err);
+            vector_of_errors.push(error);
+            return Err(());
+        },
     };
 
     // ========= Variables ==========
@@ -127,26 +133,8 @@ ethernet.cloned-mac-address=random
                 errors_mac.push(errors_output);
             }
 
-            // ========= Run a command that is NetworkManager will see the file =========
-            let bash_output = tokio::process::Command::new("systemctl")
-                .arg("reload")
-                .arg("NetworkManager")
-                .status()
-                .await;
-
-            if let Ok(status) = bash_output {
-                if !status.success() {
-                    let errors_output = format!("Bash command fail. Error output: {status}");
-                    errors_mac.push(errors_output);
-                }
-            }
-            if let Err(err) = bash_output {
-                let errors_output = format!("Bash command fail. Error output: {err}");
-                errors_mac.push(errors_output);
-            }
-
             // === Reload network that is your PC NOW using new MAC-addres ===
-            let bash_output = tokio::process::Command::new("nmcli")
+            let bash_output = tokio::process::Command::new("systemctl")
                 .args(["restart", "NetworkManager"])
                 .status()
                 .await;
@@ -167,21 +155,10 @@ ethernet.cloned-mac-address=random
     if let Some(res) = browser_data {
         if res {
             // ====== Stop firefox's process =======
-            let bash_output = tokio::process::Command::new("pkill")
+            let _ = tokio::process::Command::new("pkill")
                 .args(["-9", "-f", "firefox"])
                 .status()
                 .await;
-
-            if let Ok(status) = bash_output {
-                if !status.success() {
-                    let errors_output = format!("Bash command fail. Error output: {status}");
-                    browsers_errors.push(errors_output);
-                }
-            } 
-            if let Err(err) = bash_output {
-                let errors_output = format!("Bash command fail. Error output: {err}");
-                browsers_errors.push(errors_output);
-            }
 
             // ====== Get home directory and remove firefox's data ======
             if let Ok(home) = std::env::var("HOME") {
@@ -202,5 +179,12 @@ ethernet.cloned-mac-address=random
         }
     }
 
-    todo!()
+    if !errors_mac.is_empty() {
+        vector_of_errors.push(errors_mac);
+    }
+    if !browsers_errors.is_empty() {
+        vector_of_errors.push(browsers_errors);
+    }
+    
+    Ok(())
 }
