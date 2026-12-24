@@ -146,7 +146,7 @@ ethernet.cloned-mac-address=random
 
             // === Reload network that is your PC NOW using new MAC-addres ===
             let bash_output = tokio::process::Command::new("nmcli")
-                .args(["networking", "off", "&&", "nmcli", "networking", "on"])
+                .args(["restart", "NetworkManager"])
                 .status()
                 .await;
 
@@ -160,9 +160,6 @@ ethernet.cloned-mac-address=random
                 let errors_output = format!("Bash command fail. Error output: {err}");
                 errors_mac.push(errors_output);
             }
-
-        } else {
-
         }
     }
     // ======== Clear browser's data ========

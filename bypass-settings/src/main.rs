@@ -395,6 +395,14 @@ impl eframe::App for MyApp {
                                     .rounding(egui::Rounding::same(8.0));
 
                                 if ui.add_sized([120.0, 36.0], btn).clicked() {
+                                    let path = "/etc/NetworkManager/conf.d/99-mac-randomization.conf";
+                                    if std::path::Path::new(path).exists() {
+                                        let _ = std::fs::remove_file(path);
+                                        let _ = std::process::Command::new("systemctl")
+                                            .args(["restart", "NetworkManager"])
+                                            .status();
+                                    }
+                                                                       
                                     self.is_privacy_changed = 0;
                                 }
                             });
