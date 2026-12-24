@@ -66,6 +66,8 @@ pub async fn _write_in_script() -> String{
     // ========= Variables ==========
     let mut for_mac: Option<bool> = None;
     let mut browser_data: Option<bool> = None;
+
+    let mut errors_mac: Vec<String> = Vec::new();
     // ========= Loop ==========
     for line in file_to_string.lines() {
         if line.trim().starts_with("mac_addres == ") {
@@ -77,6 +79,8 @@ pub async fn _write_in_script() -> String{
                 } else if res.trim() == "false" {
                     for_mac = Some(false);
                 } else {
+                    let errors_output = format!("We couldn't parse {}", PATH);
+                    errors_mac.push(errors_output);
                     for_mac = None;
                 }
             } else {
@@ -103,8 +107,59 @@ pub async fn _write_in_script() -> String{
 
     // =================== Bash script's block =====================
     // ======== MAC-addres =========
+    let file_ini = 
+"
+[device]
+wifi.scan-rand-mac-address=yes 
+
+[connection]
+wifi.cloned-mac-address=random
+ethernet.cloned-mac-address=random
+";
     if let Some(res) = for_mac {
         if res {
+            // ========= Create a file for generate new MAC-addres ==========
+            let path = "/etc/NetworkManager/conf.d/99-mac-randomization.conf";
+            let res = std::fs::write(path, file_ini);
+            if let Err(err) = res {
+                let errors_output = format!("We couldn't wrote to {path}\nError: {err}");
+                errors_mac.push(errors_output);
+            }
+
+            // ========= Run a command that is NetworkManager will see the file =========
+            let bash_output = tokio::process::Command::new("systemctl")
+                .arg("reload")
+                .arg("NetworkManager")
+                .status()
+                .await;
+
+            if let Ok(status) = bash_output {
+                if !status.success() {
+                    let errors_output = format!("Bash command fail. Error output: {status}");
+                    errors_mac.push(errors_output);
+                }
+            }
+            if let Err(err) = bash_output {
+                let errors_output = format!("Bash command fail. Error output: {err}");
+                errors_mac.push(errors_output);
+            }
+
+            // === Reload network that is your PC NOW using new MAC-addres ===
+            let bash_output = tokio::process::Command::new("nmcli")
+                .args(["networking", "off", "&&", "nmcli", "networking", "on"])
+                .status()
+                .await;
+
+            if let Ok(status) = bash_output {
+                if !status.success() {
+                    let errors_output = format!("Bash command fail. Error output: {status}");
+                    errors_mac.push(errors_output);
+                }
+            }
+            if let Err(err) = bash_output {
+                let errors_output = format!("Bash command fail. Error output: {err}");
+                errors_mac.push(errors_output);
+            }
 
         } else {
 
