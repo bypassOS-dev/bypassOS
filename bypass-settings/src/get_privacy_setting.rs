@@ -113,42 +113,55 @@ pub async fn clear(vector_of_errors: &mut Vec<Vec<String>>) -> Result<(), ()>{
     }
 
     // =================== Bash script's block =====================
-    // ======== MAC-addres =========
-    let file_ini = 
-"
+    // ======== MAC-address =========
+    if let Some(true) = for_mac {
+        let script_path = "/usr/local/bin/set_mutable_mac.sh";
+
+        if std::path::Path::new(script_path).exists() {
+            let bash_result = tokio::process::Command::new("sudo")
+                .arg(script_path)
+                .status()
+                .await;
+
+            match bash_result {
+                Ok(status) if !status.success() => {
+                    errors_mac.push(format!("Script {script_path} failed with status: {status}"));
+                }
+                Err(err) => {
+                    errors_mac.push(format!("Running error file {script_path}: {err}"));
+                }
+                _ => {}
+            }
+        } else {
+            let error_output = format!(
+                r#"File {script_path} wasn't found!
+Paste these commands in terminal and enter your sudo-password:
+
+sudo tee {script_path} > /dev/null << 'EOF'
+#!/bin/bash
+set -euo pipefail
+
+mkdir -p /etc/NetworkManager/conf.d
+cat << 'INNER' > /etc/NetworkManager/conf.d/99-mac-randomization.conf
 [device]
-wifi.scan-rand-mac-address=yes 
+wifi.scan-rand-mac-address=yes
 
 [connection]
 wifi.cloned-mac-address=random
 ethernet.cloned-mac-address=random
-";
-    if let Some(res) = for_mac {
-        if res {
-            // ========= Create a file for generate new MAC-addres ==========
-            let path = "/etc/NetworkManager/conf.d/99-mac-randomization.conf";
-            let res = std::fs::write(path, file_ini);
-            if let Err(err) = res {
-                let errors_output = format!("We couldn't wrote to {path}\nError: {err}");
-                errors_mac.push(errors_output);
-            }
+INNER
 
-            // === Reload network that is your PC NOW using new MAC-addres ===
-            let bash_output = tokio::process::Command::new("systemctl")
-                .args(["restart", "NetworkManager"])
-                .status()
-                .await;
+systemctl restart NetworkManager
+EOF
 
-            if let Ok(status) = bash_output {
-                if !status.success() {
-                    let errors_output = format!("Bash command fail. Error output: {status}");
-                    errors_mac.push(errors_output);
-                }
-            }
-            if let Err(err) = bash_output {
-                let errors_output = format!("Bash command fail. Error output: {err}");
-                errors_mac.push(errors_output);
-            }
+sudo chown root:root {script_path}
+sudo chmod 755 {script_path}
+echo "ALL ALL=(root) NOPASSWD: {script_path}" | sudo tee /etc/sudoers.d/bypass-mac > /dev/null
+sudo chmod 440 /etc/sudoers.d/bypass-mac
+
+And then try again!"#
+            );
+            errors_mac.push(error_output);
         }
     }
     // ======== Clear browser's data ========
