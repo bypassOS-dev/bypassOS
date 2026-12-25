@@ -83,7 +83,8 @@ struct MyApp {
     browser: Option<bool>, 
     is_privacy_changed: i32,
     for_info: Promise<Option<String>>,
-    for_info_bool: Option<bool>
+    for_info_bool: Option<bool>,
+    clear_promise: Option<poll_promise::Promise<Vec<Vec<String>>>>,
 }
 
 impl MyApp {
@@ -97,7 +98,8 @@ impl MyApp {
             mac: mac1, browser: browser1,
             is_privacy_changed: 0,
             for_info: Promise::spawn_async(crate::wl_copy_paste::copy_to_clipboard()),
-            for_info_bool: None
+            for_info_bool: None,
+            clear_promise: None
         }
     }
 }
@@ -378,23 +380,30 @@ impl eframe::App for MyApp {
                             }
                         }
 
-
+                        let text1;
                         if self.is_privacy_changed != 0 {
-                            ui.add_space(16.0);
+                            text1 = "Save".to_string();
+                        } else {
+                            text1 = "Clear the PC".to_string();
+                        }
 
-                            ui.horizontal(|ui| {
-                                ui.add_space(650.0);
+                        
+                        ui.add_space(16.0);
 
-                                let text = egui::RichText::new("Save")
-                                    .color(egui::Color32::WHITE)
-                                    .strong()
-                                    .size(14.0);
+                        ui.horizontal(|ui| {
+                            ui.add_space(650.0);
 
-                                let btn = egui::Button::new(text)
-                                    .fill(egui::Color32::from_rgb(65, 85, 125))
-                                    .rounding(egui::Rounding::same(8.0));
+                            let text = egui::RichText::new(&text1)
+                                .color(egui::Color32::WHITE)
+                                .strong()
+                                .size(14.0);
 
-                                if ui.add_sized([120.0, 36.0], btn).clicked() {
+                            let btn = egui::Button::new(text)
+                                .fill(egui::Color32::from_rgb(65, 85, 125))
+                                .rounding(egui::Rounding::same(8.0));
+
+                            if ui.add_sized([120.0, 36.0], btn).clicked() {
+                                if text1 == "Save".to_string() {
                                     let path = "/etc/NetworkManager/conf.d/99-mac-randomization.conf";
                                     if std::path::Path::new(path).exists() {
                                         let _ = std::fs::remove_file(path);
@@ -402,15 +411,28 @@ impl eframe::App for MyApp {
                                             .args(["restart", "NetworkManager"])
                                             .status();
                                     }
-                                                                       
+                                                                        
                                     self.is_privacy_changed = 0;
+                                } else {  
+                                    self.clear_promise = Some(poll_promise::Promise::spawn_async(async move {
+                                        let mut vector_of_errors = Vec::new();
+                                        let _ = crate::get_privacy_setting::clear(&mut vector_of_errors).await;
+                                        vector_of_errors
+                                    }));    
                                 }
-                            });
-                            ui.separator();
-                        } else {
-                            ui.add_space(55.0);
-                            ui.separator();
+                            }
+                        });
+                        
+                        if let Some(promice) = &self.clear_promise {
+                            if let Some(errors) = promice.ready() {
+                                for group_of_error in errors {
+                                    for error in group_of_error {
+                                        ui.colored_label(egui::Color32::RED, error);
+                                    }
+                                }
+                            }
                         }
+                        ui.separator();
                     });
                 } else if self.click == Clicked::Info {
                     ui.add_space(20.0);
