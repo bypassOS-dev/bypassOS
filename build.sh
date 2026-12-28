@@ -6,7 +6,7 @@ echo "======== 1. Checking for build utilities ========="
 # Force switch the language output to English
 # And set path for search
 LC_ALL=C
-PATH=/usr/bin:/bin
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
 # Checking for utilities that will be used later
 bail() {
@@ -105,3 +105,38 @@ then
 else
    exit 1
 fi
+
+echo "======== 2. Choosing and formatting LFS partition ========="
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT
+
+read -r -p "Enter partition to wipe for LFS (e.g. /dev/sdb2): " lfs_part
+
+if [ ! -b "$lfs_part" ] || [ "$(lsblk -dn -o TYPE "$lfs_part")" != "part" ]; then
+   bail "$lfs_part is not a valid partition"
+fi
+
+if findmnt -rn -S "$lfs_part" >/dev/null 2>&1; then
+   bail "$lfs_part is currently mounted, unmount it first"
+fi
+
+if swapon --show=NAME --noheadings | grep -Fxq "$lfs_part"; then
+   bail "$lfs_part is used as swap"
+fi
+
+echo "WARNING: ALL DATA ON $lfs_part WILL BE ERASED!"
+read -r -p "Type $lfs_part again to confirm: " confirm
+if [ "$confirm" != "$lfs_part" ]; then
+   bail "Aborted by user"
+fi
+
+export LFS=/mnt/lfs
+umask 022
+
+mkfs -v -t ext4 "$lfs_part" || bail "mkfs failed"
+mkdir -pv "$LFS"
+mount -v -t ext4 "$lfs_part" "$LFS" || bail "mount failed"
+chown root:root "$LFS"
+chmod 755 "$LFS"
+# Disk is ready here
+
+# Todo! download all utilities with using another mirror
