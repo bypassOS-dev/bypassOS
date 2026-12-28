@@ -1,5 +1,17 @@
 #!/bin/bash
 
+# =========== Important ============
+echo "======= 0. Important Check ========"
+
+bail() {
+   echo "FATAL: $1"
+   exit 1
+}
+
+if [ "$EUID" -ne 0 ]; then
+   bail "Run this script as root to format and mount the partition"
+fi
+
 # ================= Check for utils ===================
 errors=0
 echo "======== 1. Checking for build utilities ========="
@@ -9,11 +21,6 @@ LC_ALL=C
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
 # Checking for utilities that will be used later
-bail() {
-   echo "FATAL: $1"
-   exit 1
-}
-
 grep --version > /dev/null 2> /dev/null || bail "grep does not work"
 sed '' /dev/null || bail "sed does not work"
 sort   /dev/null || bail "sort does not work"
@@ -140,3 +147,14 @@ chmod 755 "$LFS"
 # Disk is ready here
 
 # Todo! download all utilities with using another mirror
+mirror1="http://mirror.koddos.net/lfs/lfs-packages/lfs-packages-13.1.tar"
+mirror2="http://mirror.nju.edu.cn/lfs/lfs-packages/lfs-packages-13.1.tar"
+mirror3="https://ftp.ludd.ltu.se/mirrors/lfs/lfs-packages/lfs-packages-13.1.tar"
+mirror4="http://ftp.osuosl.org/pub/lfs/lfs-packages/lfs-packages-13.1.tar"
+
+mkdir -pv "$LFS/sources"
+chmod -v a+wt "$LFS/sources"
+
+for u in "$mirror1" "$mirror2" "$mirror3" "$mirror4"; do
+   wget -O "$LFS/sources/lfs-packages-13.1.tar" "$u" && break; done
+
