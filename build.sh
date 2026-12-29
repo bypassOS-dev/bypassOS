@@ -155,6 +155,22 @@ mirror4="http://ftp.osuosl.org/pub/lfs/lfs-packages/lfs-packages-13.1.tar"
 mkdir -pv "$LFS/sources"
 chmod -v a+wt "$LFS/sources"
 
+downloaded=0
 for u in "$mirror1" "$mirror2" "$mirror3" "$mirror4"; do
-   wget -O "$LFS/sources/lfs-packages-13.1.tar" "$u" && break; done
+   if wget --continue -O "$LFS/sources/lfs-packages-13.1.tar" "$u"; then
+     downloaded=1
+     break
+   fi
+   rm -f "$LFS/sources/lfs-packages-13.1.tar"
+done
 
+[ "$downloaded" -eq 1 ] || bail "Failed to download lfs-packages-13.1.tar from all mirrors"
+
+tar -xvf "$LFS/sources/lfs-packages-13.1.tar" -C "$LFS/sources" --strip-components=1 \
+   || bail "Failed to extract lfs-packages-13.1.tar"
+rm -f "$LFS/sources/lfs-packages-13.1.tar"
+
+cd "$LFS/sources" || bail "Cannot enter $LFS/sources"
+md5sum -c md5sums || bail "Checksum verification failed"
+
+chown root:root "$LFS/sources"/*
