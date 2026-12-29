@@ -146,7 +146,6 @@ chown root:root "$LFS"
 chmod 755 "$LFS"
 # Disk is ready here
 
-# Todo! download all utilities with using another mirror
 mirror1="http://mirror.koddos.net/lfs/lfs-packages/lfs-packages-13.1.tar"
 mirror2="http://mirror.nju.edu.cn/lfs/lfs-packages/lfs-packages-13.1.tar"
 mirror3="https://ftp.ludd.ltu.se/mirrors/lfs/lfs-packages/lfs-packages-13.1.tar"
@@ -155,6 +154,7 @@ mirror4="http://ftp.osuosl.org/pub/lfs/lfs-packages/lfs-packages-13.1.tar"
 mkdir -pv "$LFS/sources"
 chmod -v a+wt "$LFS/sources"
 
+# ============ Download and extract utilities to /sources =============
 downloaded=0
 for u in "$mirror1" "$mirror2" "$mirror3" "$mirror4"; do
    if wget --continue -O "$LFS/sources/lfs-packages-13.1.tar" "$u"; then
@@ -170,7 +170,33 @@ tar -xvf "$LFS/sources/lfs-packages-13.1.tar" -C "$LFS/sources" --strip-componen
    || bail "Failed to extract lfs-packages-13.1.tar"
 rm -f "$LFS/sources/lfs-packages-13.1.tar"
 
+# ========= match md5sums ==========
 cd "$LFS/sources" || bail "Cannot enter $LFS/sources"
 md5sum -c md5sums || bail "Checksum verification failed"
 
 chown root:root "$LFS/sources"/*
+
+# ========= Create a base "skeleton" of root folders ============
+mkdir -pv "$LFS"/{etc,var,tools} "$LFS"/usr/{bin,lib,sbin}
+
+for i in bin lib sbin; do
+   ln -sfnv "usr/$i" "$LFS/$i"
+done
+
+if [ "$(uname -m)" = "x86_64" ]; then
+   mkdir -pv "$LFS/lib64"
+fi
+
+if ! getent group lfs >/dev/null; then
+   groupadd lfs || bail "Failed to add group lfs"
+fi
+
+if ! id -u lfs >/dev/null 2>&1; then
+   useradd -s /bin/bash -g lfs -m -k /dev/null lfs || bail "Failed to add user lfs"
+fi
+
+chown -v lfs "$LFS"/{usr{,/*},var,etc,tools}
+
+if [ "$(uname -m)" = "x86_64" ]; then
+   chown -v lfs "$LFS/lib64"
+fi
