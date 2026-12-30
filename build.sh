@@ -224,3 +224,31 @@ chown -v lfs:lfs /home/lfs/.bash_profile /home/lfs/.bashrc
 
 [ ! -e /etc/bash.bashrc ] || mv -v /etc/bash.bashrc /etc/bash.bashrc.NOUSE
 
+as_lfs() {
+   env -i HOME=/home/lfs TERM="${TERM:-xterm}" \
+      su -s /bin/bash lfs -c "source /home/lfs/.bashrc && $1"
+}
+
+echo "======== 5.2 Binutils-2.47 - Pass 1 ========="
+
+as_lfs '
+   set -e
+   cd "$LFS/sources"
+   rm -rf binutils-2.47
+   tar -xf binutils-2.47.tar.xz
+   cd binutils-2.47
+   mkdir -v build
+   cd build
+   ../configure --prefix="$LFS/tools" \
+                --with-sysroot="$LFS" \
+                --target="$LFS_TGT" \
+                --disable-nls \
+                --enable-gprofng=no \
+                --disable-werror \
+                --enable-new-dtags \
+                --enable-default-hash-style=gnu
+   make
+   make install
+   cd "$LFS/sources"
+   rm -rf binutils-2.47
+' || bail "Binutils Pass 1 failed"
