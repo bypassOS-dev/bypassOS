@@ -200,3 +200,27 @@ chown -v lfs "$LFS"/{usr{,/*},var,etc,tools}
 if [ "$(uname -m)" = "x86_64" ]; then
    chown -v lfs "$LFS/lib64"
 fi
+
+# ========= 4.4 Setting Up the Environment ==========
+cat > /home/lfs/.bash_profile << "EOF"
+exec env -i HOME=$HOME TERM=$TERM PS1='\u:\w\$ ' /bin/bash
+EOF
+
+cat > /home/lfs/.bashrc << "EOF"
+set +h
+umask 022
+LFS=/mnt/lfs
+LC_ALL=POSIX
+LFS_TGT=$(uname -m)-lfs-linux-gnu
+PATH=/usr/bin
+if [ ! -L /bin ]; then PATH=/bin:$PATH; fi
+PATH=$LFS/tools/bin:$PATH
+CONFIG_SITE=$LFS/usr/share/config.site
+export LFS LC_ALL LFS_TGT PATH CONFIG_SITE
+export MAKEFLAGS=-j$(nproc)
+EOF
+
+chown -v lfs:lfs /home/lfs/.bash_profile /home/lfs/.bashrc
+
+[ ! -e /etc/bash.bashrc ] || mv -v /etc/bash.bashrc /etc/bash.bashrc.NOUSE
+
