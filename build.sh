@@ -229,8 +229,6 @@ as_lfs() {
       su -s /bin/bash lfs -c "source /home/lfs/.bashrc && $1"
 }
 
-echo "======== 5.2 Binutils-2.47 - Pass 1 ========="
-
 as_lfs '
    set -e
    cd "$LFS/sources"
@@ -252,3 +250,68 @@ as_lfs '
    cd "$LFS/sources"
    rm -rf binutils-2.47
 ' || bail "Binutils Pass 1 failed"
+
+as_lfs '
+   set -e
+   cd "$LFS/sources"
+   rm -rf gcc-GCC_VER
+   tar -xf gcc-GCC_VER.tar.xz
+   cd gcc-GCC_VER
+   tar -xf ../mpfr-4.2.2.tar.xz
+   mv -v mpfr-4.2.2 mpfr
+   tar -xf ../gmp-6.3.0.tar.xz
+   mv -v gmp-6.3.0 gmp
+   tar -xf ../mpc-1.4.1.tar.xz
+   mv -v mpc-1.4.1 mpc
+   case $(uname -m) in
+     x86_64)
+       sed -e "/m64=/s/lib64/lib/" \
+           -i.orig gcc/config/i386/t-linux64
+     ;;
+   esac
+   mkdir -v build
+   cd       build
+   ../configure                  \
+    --target=$LFS_TGT         \
+    --prefix=$LFS/tools       \
+    --with-glibc-version=2.44 \
+    --with-sysroot=$LFS       \
+    --with-newlib             \
+    --without-headers         \
+    --enable-default-pie      \
+    --enable-default-ssp      \
+    --disable-fixincludes     \
+    --disable-nls             \
+    --disable-shared          \
+    --disable-multilib        \
+    --disable-threads         \
+    --disable-libatomic       \
+    --disable-libgomp         \
+    --disable-libquadmath     \
+    --disable-libssp          \
+    --disable-libvtv          \
+    --disable-libstdcxx       \
+    --enable-languages=c,c++
+   make
+   make install
+   cat ../gcc/{limitx,glimits,limity}.h > \
+      "$($LFS_TGT-gcc -print-file-name=include)/limits.h"
+   cd "$LFS/sources"
+   rm -rf gcc-GCC_VER
+' || bail "GCC Pass 1 failed"
+
+as_lfs '
+   set -e
+   cd "$LFS/sources"
+   rm -rf linux-7.1.8
+   tar -xf linux-7.1.8.tar.xz
+   cd linux-7.1.8
+   make mrproper
+   make headers
+   find usr/include -type f ! -name "*.h" -delete
+   cp -rv usr/include "$LFS/usr"
+   cd "$LFS/sources"
+   rm -rf linux-7.1.8
+' || bail "Linux API Headers failed"
+
+
