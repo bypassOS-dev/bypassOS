@@ -314,4 +314,69 @@ as_lfs '
    rm -rf linux-7.1.8
 ' || bail "Linux API Headers failed"
 
+as_lfs '
+   set -e
+   cd "$LFS/sources"
+   rm -rf glibc-2.44
+   tar -xf glibc-2.44.tar.xz
+   cd glibc-2.44
 
+   case $(uname -m) in
+     i?86)   ln -sfv ld-linux.so.2 "$LFS/lib/ld-lsb.so.3" ;;
+     x86_64) ln -sfv ../lib/ld-linux-x86-64.so.2 "$LFS/lib64"
+             ln -sfv ../lib/ld-linux-x86-64.so.2 "$LFS/lib64/ld-lsb-x86-64.so.3" ;;
+   esac
+
+   patch -Np1 -i ../glibc-fhs-1.patch
+   patch -Np1 -i ../glibc-2.44-upstream_fixes-1.patch
+
+   mkdir -v build
+   cd build
+   echo "rootsbindir=/usr/sbin" > configparms
+
+   ../configure \
+      --prefix=/usr \
+      --host="$LFS_TGT" \
+      --build="$(../scripts/config.guess)" \
+      --disable-nscd \
+      libc_cv_slibdir=/usr/lib \
+      --enable-kernel=5.10
+
+   make || make -j1
+   make DESTDIR="$LFS" install
+   sed "/RTLDLIST=/s@/usr@@g" -i "$LFS/usr/bin/ldd"
+
+   echo "int main(){}" | "$LFS_TGT-gcc" -x c - -v -Wl,--verbose &> dummy.log
+   "$LFS_TGT-readelf" -l a.out | grep -q ": /lib.*/ld-linux"
+   rm -v a.out dummy.log
+
+   cd "$LFS/sources"
+   rm -rf glibc-2.44
+' || bail "Glibc failed"
+
+as_lfs '
+   set -e
+   cd "$LFS/sources"
+   rm -rf gcc-16.2.0
+   tar -xf gcc-16.2.0.tar.xz
+   cd gcc-16.2.0
+   mkdir -v build
+   cd build
+
+   ../libstdc++-v3/configure \
+      --host="$LFS_TGT" \
+      --build="$(../config.guess)" \
+      CXX="$LFS_TGT-gcc" \
+      --prefix=/usr \
+      --disable-multilib \
+      --disable-nls \
+      --disable-libstdcxx-pch \
+      --with-gxx-include-dir="/tools/$LFS_TGT/include/c++/16.2.0"
+
+   make
+   make DESTDIR="$LFS" install
+   rm -v "$LFS"/usr/lib/lib{stdc++{,exp,fs},supc++}.la
+
+   cd "$LFS/sources"
+   rm -rf gcc-16.2.0
+' || bail "Libstdc++ failed"
