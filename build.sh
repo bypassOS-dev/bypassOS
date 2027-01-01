@@ -380,3 +380,65 @@ as_lfs '
    cd "$LFS/sources"
    rm -rf gcc-16.2.0
 ' || bail "Libstdc++ failed"
+
+as_lfs '
+   set -e
+   mkdir -pv "$LFS/usr/share"
+   cat > "$LFS/usr/share/config.site" << "EOF"
+ac_cv_func_posix_spawn_file_actions_addchdir=yes
+ac_cv_func_posix_spawn_file_actions_addfchdir=yes
+EOF
+
+   cd "$LFS/sources"
+   rm -rf m4-1.4.21
+   tar -xf m4-1.4.21.tar.xz
+   cd m4-1.4.21
+
+   ./configure --prefix=/usr \
+               --host="$LFS_TGT" \
+               --build="$(build-aux/config.guess)"
+
+   make
+   make DESTDIR="$LFS" install
+
+   cd "$LFS/sources"
+   rm -rf m4-1.4.21
+' || bail "M4 failed"
+
+as_lfs '
+   set -e
+   cd "$LFS/sources"
+   rm -rf ncurses-6.6
+   tar -xf ncurses-6.6.tar.gz
+   cd ncurses-6.6
+
+   mkdir build
+   cd build
+   ../configure --prefix="$LFS/tools" AWK=gawk
+   make -C include
+   make -C progs tic
+   install progs/tic "$LFS/tools/bin"
+   cd ..
+
+   ./configure --prefix=/usr \
+               --host="$LFS_TGT" \
+               --build="$(./config.guess)" \
+               --mandir=/usr/share/man \
+               --with-manpage-format=normal \
+               --with-shared \
+               --without-normal \
+               --with-cxx-shared \
+               --without-debug \
+               --without-ada \
+               --disable-stripping \
+               AWK=gawk
+
+   make
+   make DESTDIR="$LFS" install
+   ln -sfnv libncursesw.so "$LFS/usr/lib/libncurses.so"
+   sed -e "s/^#if.*XOPEN.*$/#if 1/" \
+       -i "$LFS/usr/include/curses.h"
+
+   cd "$LFS/sources"
+   rm -rf ncurses-6.6
+' || bail "Ncurses failed"
